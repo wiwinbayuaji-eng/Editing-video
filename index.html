@@ -1,0 +1,3144 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Aplikasi Editing Video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#141518; --panel:#1e2024; --panel2:#26282e; --panel3:#2d2f36;
+    --line:#363943; --line2:#454a55; --text:#e8eaee; --muted:#9aa1ad; --faint:#6d7480;
+    --accent:#5aa9ff; --accent2:#2f7fe0; --amber:#ffb454; --green:#4cc38a; --red:#ff6b6b; --purple:#b18cff;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px;overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#3d414c;border-radius:6px;border:2px solid var(--bg)}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  #app{display:flex;flex-direction:column;height:100dvh}
+
+  /* ---------- Toolbar ---------- */
+  #toolbar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:8px 12px;background:linear-gradient(180deg,#26282e,#1e2024);
+    border-bottom:1px solid var(--line);z-index:30;
+  }
+  .brand{display:flex;align-items:center;gap:9px;margin-right:2px}
+  .brand .mark{
+    width:30px;height:30px;border-radius:7px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(135deg,#2f7fe0,#7b4dff);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .brand .mark svg{width:17px;height:17px}
+  #projName{
+    background:transparent;border:1px solid transparent;border-radius:7px;
+    font-weight:600;font-size:15px;padding:5px 8px;min-height:34px;width:170px;
+  }
+  #projName:hover{border-color:var(--line)}
+  #projName:focus{border-color:var(--accent);background:var(--panel);outline:none}
+  .tb-sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:none}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;
+    background:var(--panel3);border:1px solid var(--line2);border-radius:8px;
+    font-size:13px;font-weight:500;white-space:nowrap;transition:background .12s,border-color .12s;
+  }
+  .btn:hover{background:#363945;border-color:#565d6b}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.38;cursor:default;transform:none}
+  .btn.primary{background:linear-gradient(180deg,#3d8bf0,#2f7fe0);border-color:#2f7fe0;color:#fff;font-weight:600}
+  .btn.primary:hover{background:linear-gradient(180deg,#4d97f5,#3785e8)}
+  .btn.warn:hover{border-color:var(--red);color:#ffb3b3}
+  .btn.small{min-height:32px;padding:4px 9px;font-size:12.5px;border-radius:7px}
+  .btn.icon{padding:6px 9px}
+  .btn svg{width:15px;height:15px;flex:none}
+  .btn.on{background:#23406b;border-color:var(--accent);color:#cfe6ff}
+  select.btn{appearance:none;padding-right:26px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%239aa1ad' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center}
+  .spacer{flex:1}
+
+  /* ---------- Workspace grid ---------- */
+  #workspace{
+    flex:1;min-height:0;display:grid;
+    grid-template-columns:264px minmax(0,1fr) 320px;
+    grid-template-areas:"pool stage inspector";
+  }
+  .panel{background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
+  #pool{grid-area:pool;border-right:1px solid var(--line)}
+  #stage{grid-area:stage;background:#101114}
+  #inspector{grid-area:inspector;border-left:1px solid var(--line)}
+  .panel-head{
+    display:flex;align-items:center;gap:8px;padding:10px 12px 8px;flex:none;
+  }
+  .panel-head h2{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:600}
+  .panel-body{overflow-y:auto;padding:0 12px 14px;flex:1;min-height:0}
+
+  /* ---------- Media pool ---------- */
+  #dropZone{
+    border:1.5px dashed var(--line2);border-radius:var(--radius);padding:14px 10px;
+    text-align:center;color:var(--muted);font-size:12.5px;line-height:1.5;margin-bottom:12px;
+    transition:border-color .15s,background .15s;cursor:pointer;background:rgba(255,255,255,.015);
+  }
+  #dropZone:hover,#dropZone.drag{border-color:var(--accent);background:rgba(90,169,255,.07);color:var(--text)}
+  #dropZone b{color:var(--text)}
+  #mediaGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .media-card{
+    background:var(--panel2);border:1px solid var(--line);border-radius:9px;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .media-card .thumb{aspect-ratio:16/9;background:#0c0d0f;position:relative;overflow:hidden}
+  .media-card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .media-card .thumb .kind-badge{
+    position:absolute;left:5px;top:5px;font-size:9.5px;font-weight:700;letter-spacing:.06em;
+    padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.65);color:#fff;text-transform:uppercase;
+  }
+  .media-card .thumb .dur{
+    position:absolute;right:5px;bottom:5px;font-family:"IBM Plex Mono",monospace;font-size:10px;
+    padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.65);color:#fff;
+  }
+  .media-card .meta{padding:7px 8px 8px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .media-card .name{font-size:12px;font-weight:500;line-height:1.3;word-break:break-word;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .media-card .add{margin-top:auto}
+  .pool-section{margin-top:16px}
+  .pool-section h3{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+  .pool-btns{display:flex;flex-direction:column;gap:7px}
+  .pool-btns .btn{justify-content:flex-start}
+  .hint{font-size:12px;color:var(--faint);line-height:1.55}
+
+  /* ---------- Stage / preview ---------- */
+  #stage{display:flex;flex-direction:column;min-height:0}
+  #previewWrap{
+    flex:1;min-height:0;display:grid;place-items:center;padding:16px;position:relative;
+    background:
+      radial-gradient(ellipse 70% 60% at 50% 42%,#1d1f24 0%,#101114 75%);
+  }
+  #previewBox{position:relative;max-width:100%;max-height:100%;line-height:0}
+  #previewCanvas{
+    max-width:100%;max-height:calc(100dvh - 470px);width:auto;height:auto;
+    background:#000;border-radius:6px;box-shadow:0 14px 44px rgba(0,0,0,.6),0 0 0 1px #2c2f36;
+  }
+  #safeOverlay{
+    position:absolute;inset:5%;border:1px solid rgba(255,255,255,.4);pointer-events:none;display:none;
+  }
+  #safeOverlay::after{content:"";position:absolute;inset:5.5%;border:1px solid rgba(255,255,255,.25)}
+  #safeOverlay.show{display:block}
+  #transport{
+    flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    padding:9px 14px;background:var(--panel);border-top:1px solid var(--line);
+  }
+  .tbtn{
+    width:38px;height:38px;border-radius:8px;border:1px solid var(--line2);background:var(--panel3);
+    display:grid;place-items:center;flex:none;transition:background .12s;
+  }
+  .tbtn:hover{background:#363945}
+  .tbtn svg{width:16px;height:16px}
+  .tbtn.play{width:46px;background:linear-gradient(180deg,#3d8bf0,#2f7fe0);border-color:#2f7fe0;color:#fff}
+  .tbtn.play:hover{background:linear-gradient(180deg,#4d97f5,#3785e8)}
+  .tbtn.on{background:#23406b;border-color:var(--accent);color:#cfe6ff}
+  #tcNow{font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:600;letter-spacing:.02em;margin:0 4px 0 8px}
+  #tcTotal{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+  .transport-right{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .transport-right label{font-size:12px;color:var(--muted)}
+
+  /* ---------- Inspector ---------- */
+  #inspTabs{display:flex;gap:4px;padding:10px 12px 0;flex:none;flex-wrap:wrap}
+  .itab{
+    flex:1;min-height:36px;padding:7px 4px;border:1px solid var(--line);border-bottom:none;
+    background:var(--panel2);color:var(--muted);border-radius:8px 8px 0 0;
+    font-size:12.5px;font-weight:600;white-space:nowrap;
+  }
+  .itab.active{background:var(--panel3);color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
+  .itab-body{border-top:1px solid var(--line);background:var(--panel3);flex:1;overflow-y:auto;padding:13px 14px 18px;min-height:0}
+  .itab-body[hidden]{display:none}
+  .scope-toggle{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:3px;margin-bottom:6px}
+  .scope-toggle button{
+    flex:1;min-height:34px;border:none;background:transparent;border-radius:6px;
+    font-size:12.5px;font-weight:600;color:var(--muted);
+  }
+  .scope-toggle button.active{background:var(--accent2);color:#fff}
+  #gradeTarget{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.45}
+  #gradeTarget b{color:var(--amber);font-weight:600}
+  .insp-h{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:16px 0 9px;font-weight:600}
+  .insp-h:first-child{margin-top:2px}
+  #presetGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .preset{
+    border:1px solid var(--line2);border-radius:8px;overflow:hidden;padding:0;background:var(--panel2);
+    text-align:left;min-height:0;
+  }
+  .preset .sw{height:34px}
+  .preset .pn{font-size:10.5px;font-weight:600;padding:5px 6px;line-height:1.25;color:var(--text)}
+  .preset:hover{border-color:var(--accent)}
+  .slider-row{margin-bottom:9px}
+  .slider-row .lab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+  .slider-row .lab span{font-size:12.5px;color:#c9ced8}
+  .slider-row .lab output{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--amber);min-width:34px;text-align:right}
+  input[type=range]{width:100%;accent-color:var(--accent);height:26px;margin:0;cursor:pointer}
+  .wheels{display:flex;justify-content:space-between;gap:8px}
+  .wheel-wrap{text-align:center;flex:1}
+  .wheel{
+    width:76px;height:76px;margin:0 auto;border-radius:50%;position:relative;cursor:crosshair;touch-action:none;
+    background:
+      radial-gradient(circle at 50% 50%,#fff 0%,rgba(255,255,255,.55) 34%,rgba(255,255,255,0) 68%),
+      conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.4);
+  }
+  .wheel::after{content:"";position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle,transparent 58%,rgba(0,0,0,.35) 100%)}
+  .wheel .dot{
+    position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;
+    border:2px solid #222;transform:translate(-50%,-50%);pointer-events:none;z-index:2;
+    box-shadow:0 1px 4px rgba(0,0,0,.6);
+  }
+  .wheel-wrap .wl{font-size:11px;color:var(--muted);margin-top:5px;font-weight:600;letter-spacing:.04em}
+  .wheel-wrap .wv{font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--faint)}
+  #histCanvas{width:100%;height:74px;background:#141518;border:1px solid var(--line);border-radius:8px;display:block}
+  .btn-row{display:flex;gap:7px;flex-wrap:wrap}
+  .btn-row .btn{flex:1;justify-content:center}
+  .field{margin-bottom:11px}
+  .field label{display:block;font-size:12.5px;color:#c9ced8;margin-bottom:4px}
+  .field input[type=text],.field input[type=number],.field textarea,.field select{
+    width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:8px;
+    padding:8px 10px;min-height:38px;
+  }
+  .field textarea{min-height:64px;resize:vertical;line-height:1.45}
+  .field input[type=color]{width:100%;height:38px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:3px;cursor:pointer}
+  .field-2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .check-row{display:flex;align-items:center;gap:9px;min-height:38px;cursor:pointer;font-size:13px}
+  .check-row input{width:19px;height:19px;accent-color:var(--accent);flex:none}
+  .empty-note{color:var(--muted);font-size:13px;line-height:1.6;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px}
+
+  /* ---------- Timeline ---------- */
+  #timelinePanel{
+    flex:none;height:308px;background:var(--panel);border-top:1px solid var(--line2);
+    display:flex;flex-direction:column;
+  }
+  #tlToolbar{
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 12px;flex:none;
+    border-bottom:1px solid var(--line);
+  }
+  #tlToolbar .ttl{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-right:4px}
+  #zoomRange{width:130px}
+  .zoom-lab{font-size:12px;color:var(--muted)}
+  #tlScroll{flex:1;overflow:auto;position:relative;background:#191a1e}
+  #tlInner{display:flex;width:max-content;min-width:100%;position:relative}
+  #trackHeaders{
+    position:sticky;left:0;z-index:8;flex:none;width:188px;
+    background:var(--panel2);border-right:1px solid var(--line2);
+    box-shadow:4px 0 10px rgba(0,0,0,.25);
+  }
+  .th-corner{
+    height:30px;position:sticky;top:0;z-index:9;background:var(--panel3);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 10px;
+    font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);
+  }
+  .track-head{
+    display:flex;align-items:center;gap:5px;padding:0 8px;border-bottom:1px solid var(--line);
+  }
+  .track-head .tname{flex:1;min-width:0}
+  .track-head .tname b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .track-head .tname span{display:block;font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.07em}
+  .th-btn{
+    width:30px;height:32px;flex:none;border-radius:6px;border:1px solid var(--line2);
+    background:var(--panel3);color:var(--muted);font-size:11px;font-weight:700;
+    display:grid;place-items:center;padding:0;
+  }
+  .th-btn svg{width:14px;height:14px}
+  .th-btn.on{background:#5a3a12;border-color:var(--amber);color:var(--amber)}
+  .th-btn.on.red{background:#5a1f1f;border-color:var(--red);color:#ffb3b3}
+  #lanesWrap{position:relative;flex:none}
+  #ruler{
+    height:30px;position:sticky;top:0;z-index:7;background:var(--panel3);
+    border-bottom:1px solid var(--line);cursor:ew-resize;touch-action:none;
+  }
+  #ruler canvas{display:block}
+  .marker{
+    position:absolute;top:0;width:14px;height:30px;margin-left:-7px;cursor:pointer;z-index:3;
+  }
+  .marker::before{
+    content:"";position:absolute;left:50%;top:3px;width:9px;height:9px;
+    background:var(--amber);transform:translateX(-50%) rotate(45deg);border-radius:2px;
+  }
+  .marker::after{content:"";position:absolute;left:50%;top:13px;bottom:0;width:1px;background:rgba(255,180,84,.55)}
+  .lane{position:relative;border-bottom:1px solid #26282e}
+  .lane.video{background:repeating-linear-gradient(90deg,transparent 0 99px,rgba(255,255,255,.025) 99px 100px),#1b1c20}
+  .lane.audio{background:repeating-linear-gradient(90deg,transparent 0 99px,rgba(255,255,255,.025) 99px 100px),#181b19}
+  .lane.drop-hint{box-shadow:inset 0 0 0 2px var(--accent)}
+  .clip{
+    position:absolute;top:4px;bottom:4px;border-radius:7px;overflow:hidden;cursor:grab;
+    border:1px solid rgba(255,255,255,.22);touch-action:none;user-select:none;-webkit-user-select:none;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+  }
+  .clip:active{cursor:grabbing}
+  .clip.selected{border-color:#fff;box-shadow:0 0 0 2px var(--accent),0 2px 8px rgba(0,0,0,.5);z-index:4}
+  .clip .clip-bg{position:absolute;inset:0;background-size:auto 100%;background-repeat:repeat-x;opacity:.5}
+  .clip .clip-shade{position:absolute;inset:0}
+  .clip.video .clip-shade{background:linear-gradient(180deg,rgba(47,127,224,.55),rgba(28,78,150,.72))}
+  .clip.overlay .clip-shade{background:linear-gradient(180deg,rgba(123,77,255,.5),rgba(80,45,180,.7))}
+  .clip.audio .clip-shade{background:linear-gradient(180deg,rgba(38,140,90,.55),rgba(24,95,60,.75))}
+  .clip.text .clip-shade{background:linear-gradient(180deg,rgba(217,140,30,.55),rgba(160,95,15,.75))}
+  .clip.color .clip-shade{background:linear-gradient(180deg,rgba(90,95,110,.5),rgba(55,58,70,.75))}
+  .clip .clip-label{
+    position:absolute;left:8px;right:8px;top:4px;font-size:11.5px;font-weight:600;color:#fff;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none;
+  }
+  .clip .clip-sub{
+    position:absolute;left:8px;bottom:3px;font-family:"IBM Plex Mono",monospace;font-size:9.5px;
+    color:rgba(255,255,255,.85);text-shadow:0 1px 2px rgba(0,0,0,.8);pointer-events:none;
+  }
+  .clip canvas.wave{position:absolute;left:0;right:0;bottom:0;top:16px;width:100%;height:calc(100% - 16px);pointer-events:none;opacity:.85}
+  .clip .fade-viz{position:absolute;top:0;height:14px;pointer-events:none;background:rgba(0,0,0,.45)}
+  .clip .fade-viz.in{left:0;clip-path:polygon(0 0,100% 0,0 100%)}
+  .clip .fade-viz.out{right:0;clip-path:polygon(0 0,100% 0,100% 100%)}
+  .clip .handle{position:absolute;top:0;bottom:0;width:14px;cursor:ew-resize;z-index:5}
+  .clip .handle.l{left:0}.clip .handle.r{right:0}
+  .clip .handle::after{
+    content:"";position:absolute;top:50%;width:4px;height:22px;border-radius:2px;
+    background:rgba(255,255,255,.75);transform:translateY(-50%);
+  }
+  .clip .handle.l::after{left:3px}.clip .handle.r::after{right:3px}
+  .clip.locked{opacity:.55}
+  #playhead{
+    position:absolute;top:0;bottom:0;left:0;width:0;z-index:6;pointer-events:none;
+    will-change:transform;
+  }
+  #playhead::before{
+    content:"";position:absolute;top:0;bottom:0;left:-1px;width:2px;background:var(--red);
+    box-shadow:0 0 6px rgba(255,107,107,.7);
+  }
+  #playhead::after{
+    content:"";position:absolute;top:0;left:-7px;border:7px solid transparent;
+    border-top:9px solid var(--red);border-bottom:none;
+  }
+
+  /* ---------- Modals & toast ---------- */
+  .modal-back{
+    position:fixed;inset:0;background:rgba(8,9,11,.72);z-index:60;display:none;
+    place-items:center;padding:18px;
+  }
+  .modal-back.show{display:grid}
+  .modal{
+    background:var(--panel2);border:1px solid var(--line2);border-radius:14px;
+    max-width:560px;width:100%;max-height:88dvh;overflow-y:auto;padding:20px;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);
+  }
+  .modal h2{margin:0 0 6px;font-size:18px}
+  .modal p{color:var(--muted);line-height:1.6;font-size:13.5px}
+  .modal .close-x{float:right}
+  .progress-track{height:12px;background:var(--panel);border:1px solid var(--line);border-radius:7px;overflow:hidden;margin:14px 0 8px}
+  #exportBar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .2s}
+  #exportResult video{width:100%;border-radius:9px;background:#000;margin:10px 0}
+  .kbd-table{width:100%;border-collapse:collapse;font-size:13px}
+  .kbd-table td{padding:6px 4px;border-bottom:1px solid var(--line);color:var(--muted)}
+  .kbd-table td:first-child{width:150px;color:var(--text)}
+  kbd{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;background:var(--panel3);
+    border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:2px 6px;
+  }
+  #toast{
+    position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:#2e313a;border:1px solid var(--line2);color:var(--text);
+    padding:11px 18px;border-radius:10px;font-size:13.5px;z-index:80;opacity:0;pointer-events:none;
+    transition:opacity .22s,transform .22s;box-shadow:0 12px 32px rgba(0,0,0,.5);
+    max-width:min(92vw,520px);text-align:center;line-height:1.45;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1180px){
+    #workspace{grid-template-columns:220px minmax(0,1fr) 288px}
+  }
+  @media (max-width:900px){
+    body{overflow:auto}
+    #app{height:auto;min-height:100dvh}
+    #workspace{
+      grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "inspector" "pool";
+      flex:none;min-width:0;
+    }
+    #app{min-width:0}
+    #toolbar,#timelinePanel,#stage,#inspector,#pool{min-width:0;max-width:100vw}
+    body{overflow-x:hidden}
+    #stage{position:sticky;top:0;z-index:20;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+    #previewWrap{padding:10px;flex:none}
+    #previewCanvas{max-height:42dvh;width:100%}
+    #previewBox{width:100%}
+    #inspector{border-left:none;border-top:1px solid var(--line)}
+    .itab-body{overflow:visible;flex:none}
+    #pool{border-right:none;border-top:1px solid var(--line)}
+    .panel-body{overflow:visible}
+    #mediaGrid{grid-template-columns:repeat(3,1fr)}
+    #timelinePanel{height:252px;position:sticky;bottom:0;z-index:20;
+      padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+    #toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    #toolbar::-webkit-scrollbar{display:none}
+    #tlToolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    #tlToolbar::-webkit-scrollbar{display:none}
+    #transport{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    #transport::-webkit-scrollbar{display:none}
+    .transport-right{margin-left:6px;flex-wrap:nowrap}
+    #trackHeaders{width:112px}
+    .track-head .tname{display:none}
+    .th-btn{width:30px}
+    #projName{width:118px}
+    .brand .brand-text{display:none}
+    #tcNow{font-size:16px}
+    /* HP: bayangan besar & blur bikin scroll/pemutaran patah-patah */
+    #stage{box-shadow:none}
+    #previewCanvas{box-shadow:0 0 0 1px #2c2f36}
+    .modal{box-shadow:0 10px 28px rgba(0,0,0,.55)}
+    #trackHeaders{box-shadow:none}
+    .clip{box-shadow:none}
+    .clip.selected{box-shadow:0 0 0 2px var(--accent)}
+    #playhead::before{box-shadow:none}
+  }
+  body.perf-lite .lane.video{background:#1b1c20}
+  body.perf-lite .lane.audio{background:#181b19}
+  body.perf-lite .btn,body.perf-lite .tbtn{transition:none}
+  @media (max-width:520px){
+    #mediaGrid{grid-template-columns:1fr 1fr}
+    #presetGrid{grid-template-columns:repeat(3,1fr)}
+    .wheel{width:68px;height:68px}
+    #zoomRange{width:92px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== Toolbar ===== -->
+  <header id="toolbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16M4 12h10M4 19h13" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 9.2v5.6L22 12z" fill="#fff"/></svg>
+      </span>
+      <input id="projName" value="Proyek Tanpa Judul" aria-label="Nama proyek" maxlength="60">
+    </div>
+    <button class="btn primary" id="btnImport">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5M4 19h16"/></svg>
+      Impor Media
+    </button>
+    <button class="btn" id="btnTitle">＋ Judul / Teks</button>
+    <div class="tb-sep"></div>
+    <button class="btn icon" id="btnUndo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4M4 9h9a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+    <button class="btn icon" id="btnRedo" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 5 4 4-4 4M20 9h-9a6 6 0 0 0 0 12h3"/></svg>
+    </button>
+    <button class="btn" id="btnSplit" title="Potong klip di playhead (S)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8.2 8.8 20 19M8.2 15.2 20 5"/></svg>
+      Potong
+    </button>
+    <button class="btn warn" id="btnDelete" title="Hapus klip terpilih (Delete)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>
+      Hapus
+    </button>
+    <div class="spacer"></div>
+    <select class="btn" id="aspectSel" aria-label="Rasio aspek proyek">
+      <option value="16:9" selected>16:9 Lebar</option>
+      <option value="9:16">9:16 Vertikal</option>
+      <option value="1:1">1:1 Persegi</option>
+      <option value="4:3">4:3 Klasik</option>
+    </select>
+    <button class="btn icon" id="btnHelp" title="Bantuan &amp; pintasan keyboard" aria-label="Bantuan">?</button>
+    <button class="btn primary" id="btnExport">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 19h16"/></svg>
+      Render / Ekspor
+    </button>
+  </header>
+
+  <!-- ===== Workspace ===== -->
+  <main id="workspace">
+
+    <!-- Media pool -->
+    <aside class="panel" id="pool">
+      <div class="panel-head"><h2>Media Proyek</h2></div>
+      <div class="panel-body">
+        <div id="dropZone" role="button" tabindex="0" aria-label="Impor file media">
+          <b>Seret file ke sini</b><br>atau ketuk untuk memilih<br>video, audio, dan foto
+        </div>
+        <div id="mediaGrid"></div>
+
+        <div class="pool-section">
+          <h3>Tambah ke Timeline</h3>
+          <div class="pool-btns">
+            <button class="btn" id="btnAddTitle2">＋ Judul / teks (lower-third)</button>
+            <button class="btn" id="btnAddColor">＋ Warna solid / latar</button>
+          </div>
+        </div>
+
+        <div class="pool-section">
+          <h3>Proyek</h3>
+          <div class="pool-btns">
+            <button class="btn" id="btnSaveProj">Simpan proyek (.json)</button>
+            <button class="btn" id="btnOpenProj">Buka proyek (.json)</button>
+          </div>
+          <p class="hint" style="margin-top:9px">File proyek menyimpan susunan timeline, teks, dan color grading. File video/audio aslinya tetap di perangkatmu — impor ulang file dengan nama yang sama untuk menyambungkannya kembali.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Preview stage -->
+    <section id="stage">
+      <div id="previewWrap">
+        <div id="previewBox">
+          <canvas id="previewCanvas" width="1280" height="720"></canvas>
+          <div id="safeOverlay"></div>
+        </div>
+      </div>
+      <div id="transport">
+        <button class="tbtn" id="btnStart" title="Ke awal (Home)" aria-label="Ke awal">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM20 5v14L9.5 12z"/></svg>
+        </button>
+        <button class="tbtn" id="btnPrevFrame" title="Satu frame mundur (←)" aria-label="Frame mundur">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5v14L6.5 12z"/></svg>
+        </button>
+        <button class="tbtn play" id="btnPlay" title="Putar / jeda (Spasi)" aria-label="Putar atau jeda">
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+        </button>
+        <button class="tbtn" id="btnNextFrame" title="Satu frame maju (→)" aria-label="Frame maju">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l9.5-7z"/></svg>
+        </button>
+        <button class="tbtn" id="btnEnd" title="Ke akhir (End)" aria-label="Ke akhir">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 5H18v14h-2.4zM4 5v14l10.5-7z"/></svg>
+        </button>
+        <span id="tcNow">00:00:00:00</span><span id="tcTotal">/ 00:18</span>
+        <div class="transport-right">
+          <label for="perfSel">Performa</label>
+          <select class="btn small" id="perfSel" aria-label="Mode performa preview">
+            <option value="lite">Ringan (HP)</option>
+            <option value="balanced">Seimbang</option>
+            <option value="full">Penuh</option>
+          </select>
+          <button class="tbtn" id="btnLoop" title="Putar berulang" aria-label="Putar berulang">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20.5 7 17 10.5M20.5 7H8a4.5 4.5 0 0 0-4.5 4.5M7 20.5 3.5 17 7 13.5M3.5 17H16a4.5 4.5 0 0 0 4.5-4.5"/></svg>
+          </button>
+          <button class="tbtn" id="btnSafe" title="Area aman (safe margins)" aria-label="Area aman">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="1.5"/><rect x="6.5" y="8" width="11" height="8" rx="1"/></svg>
+          </button>
+          <label for="resSel">Render</label>
+          <select class="btn small" id="resSel" aria-label="Resolusi hasil render">
+            <option value="480">480p</option>
+            <option value="720" selected>720p HD</option>
+            <option value="1080">1080p Full HD</option>
+          </select>
+          <label for="fpsSel">FPS</label>
+          <select class="btn small" id="fpsSel" aria-label="Frame per detik">
+            <option value="24">24</option>
+            <option value="25">25</option>
+            <option value="30" selected>30</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inspector -->
+    <aside class="panel" id="inspector">
+      <div id="inspTabs" role="tablist">
+        <button class="itab active" data-tab="grade" role="tab">Color Grading</button>
+        <button class="itab" data-tab="clip" role="tab">Klip</button>
+        <button class="itab" data-tab="audio" role="tab">Audio</button>
+        <button class="itab" data-tab="text" role="tab">Teks</button>
+      </div>
+
+      <div class="itab-body" id="tab-grade">
+        <div class="scope-toggle" role="group" aria-label="Target grading">
+          <button id="scopeClip" class="active">Klip Terpilih</button>
+          <button id="scopeMaster">Master (Semua)</button>
+        </div>
+        <p id="gradeTarget"></p>
+
+        <h3 class="insp-h">Preset Look</h3>
+        <div id="presetGrid"></div>
+
+        <h3 class="insp-h">Koreksi Warna</h3>
+        <div id="gradeSliders"></div>
+
+        <h3 class="insp-h">Color Wheels</h3>
+        <div class="wheels" id="wheels"></div>
+        <p class="hint" style="margin-top:8px">Geser titik pada roda untuk memberi rona warna. Ketuk dua kali untuk mengembalikan ke tengah.</p>
+
+        <h3 class="insp-h">Histogram RGB</h3>
+        <canvas id="histCanvas" width="288" height="74"></canvas>
+
+        <h3 class="insp-h">Salin Grade</h3>
+        <div class="btn-row">
+          <button class="btn small" id="btnCopyGrade">Salin</button>
+          <button class="btn small" id="btnPasteGrade">Tempel</button>
+          <button class="btn small warn" id="btnResetGrade">Reset</button>
+        </div>
+      </div>
+
+      <div class="itab-body" id="tab-clip" hidden></div>
+      <div class="itab-body" id="tab-audio" hidden></div>
+      <div class="itab-body" id="tab-text" hidden></div>
+    </aside>
+  </main>
+
+  <!-- ===== Timeline ===== -->
+  <section id="timelinePanel">
+    <div id="tlToolbar">
+      <span class="ttl">Timeline</span>
+      <button class="btn small" id="btnDup" title="Gandakan klip terpilih (Ctrl+D)">Gandakan</button>
+      <button class="btn small" id="btnRipple" title="Hapus dan rapatkan klip setelahnya (Shift+Delete)">Hapus + Rapatkan</button>
+      <button class="btn small" id="btnMarker" title="Tanda di playhead (M)">⚑ Penanda</button>
+      <button class="btn small on" id="btnSnap" title="Menempel ke tepi klip &amp; playhead">Magnet</button>
+      <div class="tb-sep"></div>
+      <button class="btn small" id="btnAddVTrack">＋ Track Video</button>
+      <button class="btn small" id="btnAddATrack">＋ Track Audio</button>
+      <div class="spacer"></div>
+      <span class="zoom-lab">Zoom</span>
+      <input type="range" id="zoomRange" min="4" max="140" value="30" aria-label="Zoom timeline">
+      <button class="btn small" id="btnZoomFit">Pas Layar</button>
+    </div>
+    <div id="tlScroll">
+      <div id="tlInner">
+        <div id="trackHeaders"></div>
+        <div id="lanesWrap">
+          <div id="ruler"></div>
+          <div id="lanes"></div>
+          <div id="playhead"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<input type="file" id="fileInput" accept="video/*,audio/*,image/*" multiple hidden>
+<input type="file" id="projInput" accept=".json,application/json" hidden>
+
+<!-- Export modal -->
+<div class="modal-back" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal">
+    <h2 id="exportTitle">Render / Ekspor Video</h2>
+    <div id="exportSetup">
+      <p id="exportInfo"></p>
+      <div class="field">
+        <label for="exportName">Nama file hasil</label>
+        <input type="text" id="exportName" value="hasil-editing">
+      </div>
+      <p>Render berjalan <b>real-time</b> mengikuti durasi timeline (seperti memutar filmnya), jadi jangan pindah tab selama proses. Format MP4 dipakai bila browser mendukungnya, selain itu WebM — keduanya bisa diputar dan diunggah ke YouTube/TikTok.</p>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn" id="btnExportCancelSetup">Batal</button>
+        <button class="btn primary" id="btnExportStart">Mulai Render</button>
+      </div>
+    </div>
+    <div id="exportProgress" hidden>
+      <p id="exportStatus">Merender…</p>
+      <div class="progress-track"><div id="exportBar"></div></div>
+      <p id="exportPct" style="font-family:'IBM Plex Mono',monospace"></p>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn warn" id="btnExportAbort">Batalkan Render</button>
+      </div>
+    </div>
+    <div id="exportResult" hidden>
+      <p id="exportDoneInfo"></p>
+      <video id="exportPreview" controls playsinline></video>
+      <div class="btn-row">
+        <button class="btn" id="btnExportClose">Tutup</button>
+        <a class="btn primary" id="btnExportDownload" download style="text-decoration:none;justify-content:center">Unduh Video</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Help modal -->
+<div class="modal-back" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal">
+    <button class="btn small close-x" id="btnHelpClose">Tutup ✕</button>
+    <h2 id="helpTitle">Cara Memakai</h2>
+    <p>Editor ini bekerja seperti Sony Vegas: media di kiri, monitor preview di tengah, efek &amp; color grading di kanan, dan timeline multi-track di bawah. Semua proses berjalan di perangkatmu — file tidak diunggah ke mana pun.</p>
+    <p><b>Alur kerja:</b> 1) Impor video, lagu, dan foto. 2) Susun klip di timeline — geser untuk memindah, tarik ujung klip untuk memangkas (trim). 3) Tumpuk dua klip video yang saling menimpa untuk membuat transisi crossfade otomatis. 4) Pilih klip, lalu atur look-nya di tab Color Grading. 5) Render / Ekspor.</p>
+    <p>Proyek contoh “Hutan Kabut” sudah terpasang supaya kamu bisa langsung mencoba grading dan transisinya sebelum mengimpor file sendiri.</p>
+    <h3 class="insp-h">Pintasan Keyboard</h3>
+    <table class="kbd-table">
+      <tr><td><kbd>Spasi</kbd></td><td>Putar / jeda</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Potong klip di posisi playhead</td></tr>
+      <tr><td><kbd>Delete</kbd></td><td>Hapus klip terpilih</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>Delete</kbd></td><td>Hapus dan rapatkan (ripple)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Gandakan klip</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Urungkan / ulangi</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Geser satu frame (tahan Shift: 1 detik)</td></tr>
+      <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>Ke awal / akhir timeline</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Tambah penanda di playhead</td></tr>
+      <tr><td><kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom timeline</td></tr>
+    </table>
+    <h3 class="insp-h">Kalau Terasa Berat di HP</h3>
+    <p>Di HP, mode <b>Performa: Ringan</b> aktif otomatis: preview ditampilkan lebih kecil dan lebih hemat, tapi <b>hasil render tetap sesuai pilihan Render</b> (misalnya 720p). Kalau masih patah-patah: turunkan Render ke 720p atau 480p, pakai klip yang lebih pendek, dan tutup tab/aplikasi lain selama render. Mode Seimbang/Penuh cocok untuk komputer.</p>
+    <p style="margin-top:12px">Klik penggaris waktu untuk memindahkan playhead. Klik dua kali klip untuk melompat ke awalnya. Klik dua kali slider grading untuk mengembalikan nilainya ke nol.</p>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+/* ============================================================
+   Editor Video Web — timeline multi-track + color grading
+   Semua berjalan lokal di browser (Canvas + WebAudio + MediaRecorder)
+   ============================================================ */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const deepClone = o => JSON.parse(JSON.stringify(o));
+
+let toastTimer = null;
+function toast(msg, ms) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), ms || 3200);
+}
+function fmtDur(s) {
+  if (!isFinite(s) || s < 0) s = 0;
+  const m = Math.floor(s / 60), ss = Math.floor(s % 60);
+  return String(m).padStart(2, "0") + ":" + String(ss).padStart(2, "0");
+}
+function fmtTC(s, fps) {
+  if (!isFinite(s) || s < 0) s = 0;
+  const f = Math.floor((s % 1) * fps);
+  const total = Math.floor(s);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), ss = total % 60;
+  const p = n => String(n).padStart(2, "0");
+  return p(h) + ":" + p(m) + ":" + p(ss) + ":" + p(f);
+}
+
+/* ---------- Color grade model ---------- */
+const GRADE_SLIDERS = [
+  ["exposure",   "Exposure (terang)", -100, 100],
+  ["contrast",   "Kontras",           -100, 100],
+  ["highlights", "Highlights",        -100, 100],
+  ["shadows",    "Shadows",           -100, 100],
+  ["whites",     "Whites",            -100, 100],
+  ["blacks",     "Blacks",            -100, 100],
+  ["saturation", "Saturasi",          -100, 100],
+  ["vibrance",   "Vibrance",          -100, 100],
+  ["temperature","Temperatur (dingin ↔ hangat)", -100, 100],
+  ["tint",       "Tint (hijau ↔ magenta)",      -100, 100],
+  ["hue",        "Hue geser",         -180, 180],
+  ["gamma",      "Gamma",             -100, 100],
+  ["vignette",   "Vignette",             0, 100],
+  ["grain",      "Film grain",           0, 100]
+];
+function defaultGrade() {
+  const g = { wheels: { lift: {x:0,y:0}, gamma: {x:0,y:0}, gain: {x:0,y:0} } };
+  GRADE_SLIDERS.forEach(([k]) => g[k] = 0);
+  return g;
+}
+const PRESETS = [
+  { name:"Netral", sw:"linear-gradient(135deg,#8a8f98,#c9ced8)", g:{} },
+  { name:"Cinematic Teal & Orange", sw:"linear-gradient(135deg,#0e4d5c 0%,#177e8c 45%,#e08a3c 100%)",
+    g:{contrast:22,saturation:8,vibrance:18,temperature:14,shadows:-14,highlights:-10,vignette:26,
+       wheels:{lift:{x:-.34,y:.30},gamma:{x:0,y:0},gain:{x:.30,y:-.34}}} },
+  { name:"Hutan Vintage Olive", sw:"linear-gradient(135deg,#2c3320,#5a6636 55%,#a8a06a)",
+    g:{contrast:10,saturation:-26,vibrance:-8,temperature:-6,exposure:-6,shadows:10,blacks:14,grain:22,vignette:34,
+       wheels:{lift:{x:-.16,y:.30},gamma:{x:-.10,y:.16},gain:{x:.10,y:.06}}} },
+  { name:"Senja Hangat", sw:"linear-gradient(135deg,#5c2e4d,#c65d3b 55%,#f2b25c)",
+    g:{exposure:6,contrast:8,saturation:20,vibrance:22,temperature:38,highlights:-8,vignette:18} },
+  { name:"Malam Dingin", sw:"linear-gradient(135deg,#0b1e3a,#1d4e7a 55%,#7fb2d9)",
+    g:{exposure:-8,contrast:18,saturation:-12,temperature:-42,shadows:-16,vignette:30,
+       wheels:{lift:{x:.05,y:.38},gamma:{x:0,y:.12},gain:{x:0,y:0}}} },
+  { name:"Hitam Putih Film", sw:"linear-gradient(135deg,#111,#777 55%,#eee)",
+    g:{saturation:-100,contrast:26,blacks:-12,whites:10,grain:30,vignette:36} },
+  { name:"Vivid Pop", sw:"linear-gradient(135deg,#e03c7a,#f28c28 50%,#2ea6d9)",
+    g:{contrast:14,saturation:38,vibrance:30,exposure:4,shadows:6} },
+  { name:"Faded / Pudar", sw:"linear-gradient(135deg,#b8b0a0,#d8d2c2 55%,#9aa3a8)",
+    g:{contrast:-24,saturation:-32,blacks:34,whites:-14,exposure:8,grain:14} },
+  { name:"Kulit Lembut", sw:"linear-gradient(135deg,#e8c4a8,#f4ddc8 55%,#c99a7a)",
+    g:{exposure:10,contrast:-10,saturation:-6,vibrance:12,temperature:12,highlights:-16,shadows:14} },
+  { name:"Horor Gelap", sw:"linear-gradient(135deg,#050807,#14201a 55%,#3d5a45)",
+    g:{exposure:-20,contrast:34,saturation:-38,temperature:-18,blacks:-20,vignette:55,grain:26,
+       wheels:{lift:{x:-.30,y:.22},gamma:{x:0,y:0},gain:{x:0,y:0}}} },
+  { name:"Retro 70an", sw:"linear-gradient(135deg,#8c5a2b,#d9a05b 50%,#7a8c5a)",
+    g:{contrast:-8,saturation:-14,temperature:30,blacks:20,grain:34,vignette:28,hue:-6} },
+  { name:"Jernih HD", sw:"linear-gradient(135deg,#2ea6d9,#7fd4f2 50%,#eaf7ff)",
+    g:{contrast:12,saturation:14,vibrance:10,exposure:3,whites:8,blacks:-8} }
+];
+
+/* ---------- State ---------- */
+function detectPerf() {
+  try {
+    if (window.matchMedia && matchMedia("(max-width:900px)").matches) return "lite";
+    if (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 900) return "lite";
+    if (navigator.deviceMemory && navigator.deviceMemory <= 4) return "lite";
+    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return "lite";
+  } catch (e) {}
+  return "balanced";
+}
+const state = {
+  perf: detectPerf(),
+  name: "Proyek Tanpa Judul",
+  aspect: "16:9", res: 720, fps: 30,
+  playhead: 0, playing: false, loop: false, snap: true,
+  zoom: 30, selectedClipId: null, gradeScope: "clip",
+  masterGrade: defaultGrade(), masterVolume: 0.9,
+  markers: [],
+  tracks: [
+    { id:"v2", type:"video", name:"V2 · Judul",  volume:1, muted:false, hidden:false, locked:false },
+    { id:"v1", type:"video", name:"V1 · Video",  volume:1, muted:false, hidden:false, locked:false },
+    { id:"a1", type:"audio", name:"A1 · Musik",  volume:1, muted:false, hidden:false, locked:false },
+    { id:"a2", type:"audio", name:"A2 · Suara",  volume:1, muted:false, hidden:false, locked:false }
+  ],
+  clips: []
+};
+function isLitePlaying() { return state.perf === "lite" && state.playing && !exporting; }
+const media = new Map(); // id -> {id,name,kind,url,duration,width,height,thumb,peaks,sceneId,missing}
+let gradeClipboard = null;
+
+const trackById = id => state.tracks.find(t => t.id === id);
+const clipById = id => state.clips.find(c => c.id === id);
+const selectedClip = () => clipById(state.selectedClipId);
+function projectDuration() {
+  let d = 0;
+  state.clips.forEach(c => { d = Math.max(d, c.start + c.duration); });
+  return Math.max(d, 0.1);
+}
+function defaultClipProps() {
+  return {
+    speed: 1, volume: 1, pan: 0, opacity: 1,
+    scale: 1, posX: 0, posY: 0, rotation: 0, fit: "cover",
+    fadeIn: 0, fadeOut: 0, transIn: "fade", transOut: "fade",
+    grade: defaultGrade(),
+    text: { content:"Judul Film", size:64, color:"#ffffff", bg:"rgba(0,0,0,0)", align:"center", y:78, bold:true, shadow:true },
+    color: "#1c2b3a"
+  };
+}
+function makeClip(mediaId, trackId, start, duration, offset) {
+  return Object.assign(defaultClipProps(), {
+    id: uid(), mediaId, trackId,
+    start: Math.max(0, start), duration: Math.max(0.2, duration), offset: offset || 0
+  });
+}
+
+/* ---------- Undo / redo ---------- */
+let hist = [], histIdx = -1;
+function snapshot() {
+  return deepClone({
+    name: state.name, aspect: state.aspect, fps: state.fps,
+    tracks: state.tracks, markers: state.markers,
+    masterGrade: state.masterGrade, masterVolume: state.masterVolume,
+    selectedClipId: state.selectedClipId,
+    clips: state.clips.map(c => { const o = {}; for (const k in c) if (!k.startsWith("_")) o[k] = c[k]; return o; })
+  });
+}
+function pushHist() {
+  hist = hist.slice(0, histIdx + 1);
+  hist.push(snapshot());
+  if (hist.length > 60) hist.shift();
+  histIdx = hist.length - 1;
+  updateUndoBtns();
+}
+function restore(snap) {
+  pauseAllMedia();
+  state.name = snap.name; state.aspect = snap.aspect; state.fps = snap.fps;
+  state.tracks = deepClone(snap.tracks); state.markers = deepClone(snap.markers || []);
+  state.masterGrade = deepClone(snap.masterGrade); state.masterVolume = snap.masterVolume;
+  state.clips = deepClone(snap.clips);
+  state.selectedClipId = clipById(snap.selectedClipId) ? snap.selectedClipId : null;
+  $("#projName").value = state.name;
+  $("#aspectSel").value = state.aspect;
+  $("#fpsSel").value = String(state.fps);
+  resizeCanvas();
+  renderAll();
+  updateUndoBtns();
+}
+function undo() { if (histIdx > 0) { histIdx--; restore(hist[histIdx]); } }
+function redo() { if (histIdx < hist.length - 1) { histIdx++; restore(hist[histIdx]); } }
+function updateUndoBtns() {
+  $("#btnUndo").disabled = histIdx <= 0;
+  $("#btnRedo").disabled = histIdx >= hist.length - 1;
+}
+
+/* ---------- Procedural sample scenes (demo project) ---------- */
+function rng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function pineTree(ctx, x, baseY, h, color) {
+  ctx.fillStyle = color;
+  const w = h * 0.34;
+  ctx.fillRect(x - h * 0.02, baseY - h * 0.12, h * 0.04, h * 0.12);
+  for (let i = 0; i < 4; i++) {
+    const ty = baseY - h * (0.10 + i * 0.22);
+    const tw = w * (1 - i * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(x - tw / 2, ty);
+    ctx.lineTo(x + tw / 2, ty);
+    ctx.lineTo(x, ty - h * 0.34);
+    ctx.closePath(); ctx.fill();
+  }
+}
+function drawScene(ctx, w, h, sceneId, t) {
+  if (sceneId === "forest") {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#16241f"); sky.addColorStop(0.55, "#2c4438"); sky.addColorStop(1, "#101a15");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    // moon + glow
+    const mx = w * 0.76, my = h * 0.2, mr = h * 0.055;
+    const glow = ctx.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 5);
+    glow.addColorStop(0, "rgba(240,244,220,.5)"); glow.addColorStop(1, "rgba(240,244,220,0)");
+    ctx.fillStyle = glow; ctx.fillRect(mx - mr * 5, my - mr * 5, mr * 10, mr * 10);
+    ctx.fillStyle = "#eef2dc"; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
+    // layered tree lines with slow parallax pan
+    const layers = [
+      { base: 0.66, col: "#22392c", n: 26, s: 0.30, pan: 6, seed: 11 },
+      { base: 0.78, col: "#182a20", n: 20, s: 0.44, pan: 14, seed: 23 },
+      { base: 0.94, col: "#0c1711", n: 13, s: 0.66, pan: 30, seed: 37 }
+    ];
+    layers.forEach(L => {
+      const r = rng(L.seed);
+      ctx.fillStyle = L.col;
+      ctx.fillRect(0, h * L.base, w, h * (1 - L.base));
+      for (let i = 0; i < L.n; i++) {
+        const x = ((r() * 1.15 - 0.07) * w - t * L.pan % (w * 0.2) + w) % (w * 1.1) - w * 0.05;
+        const th = h * L.s * (0.7 + r() * 0.55);
+        pineTree(ctx, x, h * L.base + h * 0.03, th, L.col);
+      }
+      // drifting fog band
+      for (let i = 0; i < (isLitePlaying() ? 2 : 3); i++) {
+        const fy = h * (L.base - 0.05) + Math.sin(t * 0.35 + i * 2.1 + L.seed) * h * 0.012;
+        const fx = ((t * (9 + i * 5) + i * w * 0.45) % (w * 1.6)) - w * 0.3;
+        const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, w * 0.34);
+        fg.addColorStop(0, "rgba(205,220,205,.16)"); fg.addColorStop(1, "rgba(205,220,205,0)");
+        ctx.fillStyle = fg;
+        ctx.save(); ctx.translate(fx, fy); ctx.scale(1, 0.16); ctx.translate(-fx, -fy);
+        ctx.beginPath(); ctx.arc(fx, fy, w * 0.34, 0, 7); ctx.fill(); ctx.restore();
+      }
+    });
+    // fireflies
+    const r = rng(99);
+    for (let i = 0; i < 42; i += (isLitePlaying() ? 2 : 1)) {
+      const bx = r() * w, by = h * (0.42 + r() * 0.5), ph = r() * 6.28, sp = 0.5 + r();
+      const x = bx + Math.sin(t * sp + ph) * 26, y = by + Math.cos(t * sp * 0.8 + ph) * 14;
+      const a = 0.25 + 0.75 * Math.abs(Math.sin(t * 1.4 + ph * 3));
+      ctx.fillStyle = "rgba(255,236,160," + (a * 0.9) + ")";
+      ctx.beginPath(); ctx.arc(x, y, 1.8 + a * 1.6, 0, 7); ctx.fill();
+    }
+  } else if (sceneId === "lake") {
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+    sky.addColorStop(0, "#2c2a55"); sky.addColorStop(0.5, "#8c4460"); sky.addColorStop(0.85, "#e07f4a"); sky.addColorStop(1, "#f6b25e");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.62);
+    const sx = w * 0.5, sy = h * 0.585, sr = h * 0.085;
+    const glow = ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr * 4.5);
+    glow.addColorStop(0, "rgba(255,205,130,.75)"); glow.addColorStop(1, "rgba(255,205,130,0)");
+    ctx.fillStyle = glow; ctx.fillRect(sx - sr * 4.5, sy - sr * 4.5, sr * 9, sr * 9);
+    ctx.fillStyle = "#ffd9a0"; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill();
+    // mountains
+    const ridge = (base, amp, col, seed) => {
+      const r = rng(seed); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, h * 0.62);
+      let y = base;
+      for (let x = 0; x <= w; x += w / 28) { y = base + (r() - 0.5) * amp; ctx.lineTo(x, y); }
+      ctx.lineTo(w, h * 0.62); ctx.closePath(); ctx.fill();
+    };
+    ridge(h * 0.47, h * 0.13, "#4a3a5e", 5);
+    ridge(h * 0.55, h * 0.09, "#2e2440", 9);
+    // lake
+    const lake = ctx.createLinearGradient(0, h * 0.62, 0, h);
+    lake.addColorStop(0, "#c96f4e"); lake.addColorStop(0.35, "#6e4460"); lake.addColorStop(1, "#241f3d");
+    ctx.fillStyle = lake; ctx.fillRect(0, h * 0.62, w, h * 0.38);
+    // sun reflection shimmer
+    const r = rng(41);
+    for (let i = 0; i < 90; i++) {
+      const yy = h * 0.63 + r() * h * 0.35;
+      const spread = (yy - h * 0.62) * 0.55 + 8;
+      const xx = sx + (r() - 0.5) * 2 * spread + Math.sin(t * 2.2 + yy * 0.09) * 7;
+      const len = 8 + r() * 42 * (0.4 + (yy - h * 0.62) / h);
+      ctx.strokeStyle = "rgba(255,205,140," + (0.14 + r() * 0.4) + ")";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(xx - len / 2, yy); ctx.lineTo(xx + len / 2, yy); ctx.stroke();
+    }
+    // shore silhouettes
+    ctx.fillStyle = "#17122a";
+    ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, h * 0.8);
+    ctx.quadraticCurveTo(w * 0.16, h * 0.86, w * 0.3, h); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(w, h); ctx.lineTo(w, h * 0.82);
+    ctx.quadraticCurveTo(w * 0.86, h * 0.88, w * 0.72, h); ctx.closePath(); ctx.fill();
+    pineTree(ctx, w * 0.07, h * 0.86, h * 0.24, "#120e22");
+    pineTree(ctx, w * 0.13, h * 0.9, h * 0.18, "#120e22");
+    pineTree(ctx, w * 0.93, h * 0.88, h * 0.22, "#120e22");
+    // birds
+    ctx.strokeStyle = "rgba(30,20,45,.85)"; ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      const bx = ((t * 26 + i * 90) % (w * 1.25)) - w * 0.12;
+      const by = h * (0.16 + i * 0.035) + Math.sin(t * 1.6 + i) * 5;
+      const flap = Math.sin(t * 7 + i * 1.7) * 5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 10, by - flap); ctx.quadraticCurveTo(bx, by + 3, bx, by);
+      ctx.quadraticCurveTo(bx, by + 3, bx + 10, by - flap); ctx.stroke();
+    }
+  } else { // waterfall
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#b8d4dd"); sky.addColorStop(0.5, "#7fa8ad"); sky.addColorStop(1, "#3d5c58");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    const cliff = (side) => {
+      const g = ctx.createLinearGradient(side ? w : 0, 0, w * 0.5, 0);
+      g.addColorStop(0, "#22362c"); g.addColorStop(1, "#49655a");
+      ctx.fillStyle = g; ctx.beginPath();
+      if (!side) {
+        ctx.moveTo(0, 0); ctx.lineTo(w * 0.42, 0);
+        ctx.quadraticCurveTo(w * 0.38, h * 0.4, w * 0.44, h * 0.72);
+        ctx.quadraticCurveTo(w * 0.4, h * 0.9, w * 0.3, h); ctx.lineTo(0, h);
+      } else {
+        ctx.moveTo(w, 0); ctx.lineTo(w * 0.58, 0);
+        ctx.quadraticCurveTo(w * 0.62, h * 0.4, w * 0.56, h * 0.72);
+        ctx.quadraticCurveTo(w * 0.6, h * 0.9, w * 0.7, h); ctx.lineTo(w, h);
+      }
+      ctx.closePath(); ctx.fill();
+    };
+    cliff(false); cliff(true);
+    const r = rng(7);
+    for (let i = 0; i < 22; i++) {
+      const left = i % 2 === 0;
+      const x = left ? r() * w * 0.36 : w - r() * w * 0.36;
+      pineTree(ctx, x, h * (0.1 + r() * 0.16), h * (0.16 + r() * 0.15), "#1a2e24");
+    }
+    // falling water
+    const wx = w * 0.435, ww = w * 0.13;
+    const wg = ctx.createLinearGradient(0, 0, 0, h * 0.8);
+    wg.addColorStop(0, "rgba(235,248,250,.95)"); wg.addColorStop(1, "rgba(200,232,238,.75)");
+    ctx.fillStyle = wg; ctx.fillRect(wx, h * 0.06, ww, h * 0.74);
+    const r2 = rng(53);
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 46; i++) {
+      const x = wx + r2() * ww;
+      const speed = 260 + r2() * 300;
+      const y0 = ((r2() * h + t * speed) % (h * 0.74)) + h * 0.06;
+      ctx.strokeStyle = "rgba(255,255,255," + (0.25 + r2() * 0.5) + ")";
+      ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + 26 + r2() * 44); ctx.stroke();
+    }
+    // pool + mist
+    const pool = ctx.createLinearGradient(0, h * 0.78, 0, h);
+    pool.addColorStop(0, "#9fc6c9"); pool.addColorStop(1, "#2e4f4c");
+    ctx.fillStyle = pool; ctx.fillRect(0, h * 0.8, w, h * 0.2);
+    for (let i = 0; i < 26; i++) {
+      const rr = rng(100 + i);
+      const ph = rr();
+      const prog = (t * 0.55 + ph) % 1;
+      const x = w * 0.5 + (rr() - 0.5) * ww * 2.4 + Math.sin(t + i) * 8;
+      const y = h * 0.8 - prog * h * 0.13;
+      const rad = 12 + prog * 46;
+      const mg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      mg.addColorStop(0, "rgba(240,250,250," + (0.32 * (1 - prog)) + ")");
+      mg.addColorStop(1, "rgba(240,250,250,0)");
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      const prog = (t * 0.4 + i * 0.25) % 1;
+      ctx.globalAlpha = 0.5 * (1 - prog);
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5, h * 0.86, 30 + prog * w * 0.2, 5 + prog * 15, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+function sceneThumb(sceneId) {
+  const c = document.createElement("canvas"); c.width = 320; c.height = 180;
+  drawScene(c.getContext("2d"), 320, 180, sceneId, 2.4);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+function registerSceneMedia() {
+  const defs = [
+    ["scene-forest", "Contoh · Hutan Kabut", "forest"],
+    ["scene-lake", "Contoh · Danau Senja", "lake"],
+    ["scene-falls", "Contoh · Air Terjun", "falls"]
+  ];
+  defs.forEach(([id, name, sceneId]) => {
+    media.set(id, { id, name, kind: "scene", sceneId, duration: 10, width: 1280, height: 720, thumb: sceneThumb(sceneId) });
+  });
+  media.set("gen-text", { id: "gen-text", name: "Judul / Teks", kind: "text", duration: 5, thumb: null });
+  media.set("gen-color", { id: "gen-color", name: "Warna Solid", kind: "color", duration: 5, thumb: null });
+}
+function buildDemoProject() {
+  state.name = "Contoh · Bidadari Surga";
+  $("#projName").value = state.name;
+  const c1 = makeClip("scene-forest", "v1", 0, 6);
+  c1.grade = Object.assign(defaultGrade(), deepClone(PRESETS[2].g));
+  c1.grade.wheels = deepClone(PRESETS[2].g.wheels);
+  c1.fadeIn = 1;
+  const c2 = makeClip("scene-falls", "v1", 5.2, 6);   // overlap -> crossfade
+  const c3 = makeClip("scene-lake", "v1", 10.4, 6.6);
+  c3.grade = Object.assign(defaultGrade(), deepClone(PRESETS[3].g));
+  c3.fadeOut = 1.6; c3.transOut = "dip";
+  const title = makeClip("gen-text", "v2", 1, 4.4);
+  title.text = { content: "BIDADARI SURGA\n— film pendek —", size: 76, color: "#ffffff",
+                 bg: "rgba(0,0,0,0)", align: "center", y: 50, bold: true, shadow: true };
+  title.fadeIn = 0.9; title.fadeOut = 0.9;
+  const credit = makeClip("gen-text", "v2", 13.4, 3.2);
+  credit.text = { content: "Selesai — ganti teks ini di tab Teks", size: 34, color: "#ffe9c4",
+                  bg: "rgba(0,0,0,0.45)", align: "center", y: 84, bold: false, shadow: true };
+  credit.fadeIn = 0.6; credit.fadeOut = 0.8;
+  state.clips = [c1, c2, c3, title, credit];
+  state.selectedClipId = c1.id;
+  state.playhead = 2.4; // start past the opening fade so the preview shows the scene + title
+  state.markers = [{ id: uid(), time: 5.2 }, { id: uid(), time: 10.4 }];
+}
+</script>
+<script>
+/* ---------- Canvas / preview engine ---------- */
+const canvas = $("#previewCanvas");
+const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+const layerCanvas = document.createElement("canvas");
+const maskCanvas = document.createElement("canvas");
+const layerCtx = layerCanvas.getContext("2d");
+const maskCtx = maskCanvas.getContext("2d");
+let exportFullRes = false; // saat render, canvas naik ke resolusi ekspor penuh
+const noiseCanvas = document.createElement("canvas");
+(function makeNoise() {
+  noiseCanvas.width = noiseCanvas.height = 160;
+  const nctx = noiseCanvas.getContext("2d");
+  const img = nctx.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.floor(Math.random() * 255);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  nctx.putImageData(img, 0, 0);
+})();
+
+function canvasDims(forExport) {
+  const r = state.res;
+  let dims;
+  switch (state.aspect) {
+    case "9:16": dims = [Math.round(r * 9 / 16 / 2) * 2, r === 1080 ? 1920 : r === 720 ? 1280 : 854]; break;
+    case "1:1":  dims = [r, r]; break;
+    case "4:3":  dims = [Math.round(r * 4 / 3 / 2) * 2, r]; break;
+    default:     dims = [r === 1080 ? 1920 : r === 720 ? 1280 : 854, r];
+  }
+  if (forExport || exportFullRes) return dims;
+  // Preview di HP tidak perlu sebesar hasil render: layar HP jauh lebih kecil
+  // dari 1280px, jadi menggambar 720p penuh hanya membuang tenaga prosesor.
+  const scale = state.perf === "lite" ? 0.5 : state.perf === "balanced" ? 0.75 : 1;
+  if (scale >= 1) return dims;
+  const even = v => Math.max(2, Math.round(v * scale / 2) * 2);
+  return [even(dims[0]), even(dims[1])];
+}
+function resizeCanvas() {
+  const [w, h] = canvasDims();
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h;
+  }
+  if (layerCanvas.width !== w || layerCanvas.height !== h) {
+    layerCanvas.width = w; layerCanvas.height = h;
+  }
+  if (maskCanvas.width !== w || maskCanvas.height !== h) {
+    maskCanvas.width = w; maskCanvas.height = h;
+  }
+  drawFrame();
+}
+
+function gradeFilter(g) {
+  const bright = 1 + g.exposure / 100 * 0.55 + g.whites / 100 * 0.10 + g.blacks / 100 * 0.06 + g.gamma / 100 * 0.16;
+  const contrast = Math.max(0.05, 1 + g.contrast / 100 * 0.85 - g.blacks / 100 * 0.12 + g.whites / 100 * 0.08);
+  const sat = Math.max(0, 1 + g.saturation / 100 + g.vibrance / 100 * 0.45);
+  let f = "brightness(" + bright.toFixed(3) + ") contrast(" + contrast.toFixed(3) +
+          ") saturate(" + sat.toFixed(3) + ") hue-rotate(" + g.hue + "deg)";
+  if (g.temperature > 4) f += " sepia(" + (g.temperature / 100 * 0.32).toFixed(3) + ")";
+  if (Math.abs(bright - 1) < 0.004 && Math.abs(contrast - 1) < 0.004 &&
+      Math.abs(sat - 1) < 0.004 && !g.hue && g.temperature <= 4) return "none";
+  return f;
+}
+function wheelColor(wh) {
+  const r = Math.min(1, Math.hypot(wh.x, wh.y));
+  if (r < 0.02) return null;
+  const hue = (Math.atan2(-wh.y, wh.x) * 180 / Math.PI + 360) % 360;
+  return { css: "hsl(" + hue.toFixed(0) + ",85%,55%)", strength: r };
+}
+/* Apply overlay-style grade adjustments onto a 2d context (full frame). */
+function applyGradeOverlays(c, w, h, g, timeForGrain) {
+  const fill = (style, alpha, op) => {
+    if (alpha <= 0.003) return;
+    c.save();
+    c.globalCompositeOperation = op;
+    c.globalAlpha = clamp(alpha, 0, 1);
+    c.fillStyle = style;
+    c.fillRect(0, 0, w, h);
+    c.restore();
+  };
+  // temperature / tint
+  if (g.temperature !== 0)
+    fill(g.temperature > 0 ? "#ff8c3a" : "#3a7bff", Math.abs(g.temperature) / 100 * 0.34, "soft-light");
+  if (g.tint !== 0)
+    fill(g.tint > 0 ? "#ff3ad4" : "#2ee66b", Math.abs(g.tint) / 100 * 0.26, "soft-light");
+  // highlights / shadows shaping
+  if (g.highlights !== 0)
+    fill(g.highlights > 0 ? "#ffffff" : "#8a8a8a", Math.abs(g.highlights) / 100 * 0.30, "soft-light");
+  if (g.shadows !== 0)
+    fill(g.shadows > 0 ? "#b9c4cc" : "#000000", Math.abs(g.shadows) / 100 * 0.34, "soft-light");
+  if (g.gamma !== 0)
+    fill(g.gamma > 0 ? "#ffffff" : "#000000", Math.abs(g.gamma) / 100 * 0.12, "overlay");
+  // color wheels: lift (shadows), gamma (mid), gain (highlights)
+  const lift = wheelColor(g.wheels.lift), gam = wheelColor(g.wheels.gamma), gain = wheelColor(g.wheels.gain);
+  if (lift) fill(lift.css, lift.strength * 0.42, "soft-light");
+  if (gam)  fill(gam.css,  gam.strength * 0.34, "overlay");
+  if (gain) fill(gain.css, gain.strength * 0.30, "soft-light");
+  // vignette (gradien di-cache, tidak dibuat ulang tiap frame)
+  if (g.vignette > 0) {
+    const key = w + "x" + h + "@" + Math.round(g.vignette / 4);
+    let vg = vignetteCache.get(key);
+    if (!vg) {
+      const rad = Math.hypot(w, h) / 2;
+      vg = c.createRadialGradient(w / 2, h / 2, rad * 0.42, w / 2, h / 2, rad * 0.98);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(0,0,0," + (g.vignette / 100 * 0.78).toFixed(3) + ")");
+      if (vignetteCache.size > 8) vignetteCache.clear();
+      vignetteCache.set(key, vg);
+    }
+    c.save(); c.fillStyle = vg; c.fillRect(0, 0, w, h); c.restore();
+  }
+  // film grain (dilewati saat memutar di mode Ringan; tetap tampil saat jeda & render)
+  if (g.grain > 0 && !isLitePlaying()) {
+    c.save();
+    c.globalAlpha = g.grain / 100 * 0.20;
+    c.globalCompositeOperation = "overlay";
+    if (!grainPattern) grainPattern = c.createPattern(noiseCanvas, "repeat");
+    const pat = grainPattern;
+    const ox = Math.floor((timeForGrain * 997) % 160), oy = Math.floor((timeForGrain * 613) % 160);
+    c.translate(-ox, -oy);
+    c.fillStyle = pat;
+    c.fillRect(0, 0, w + 160, h + 160);
+    c.restore();
+  }
+}
+const vignetteCache = new Map();
+let grainPattern = null;
+function gradeIsNeutral(g) {
+  return GRADE_SLIDERS.every(([k]) => !g[k]) &&
+    ["lift", "gamma", "gain"].every(k => Math.hypot(g.wheels[k].x, g.wheels[k].y) < 0.02);
+}
+
+/* alpha of a clip at time t, including fades + Vegas-style overlap crossfade */
+function clipAlpha(clip, t) {
+  const local = t - clip.start;
+  let a = clip.opacity;
+  if (clip.fadeIn > 0 && local < clip.fadeIn) a *= clamp(local / clip.fadeIn, 0, 1);
+  if (clip.fadeOut > 0 && local > clip.duration - clip.fadeOut)
+    a *= clamp((clip.duration - local) / clip.fadeOut, 0, 1);
+  // overlap crossfade with neighbours on the same track
+  state.clips.forEach(o => {
+    if (o === clip || o.trackId !== clip.trackId) return;
+    const oEnd = o.start + o.duration, cEnd = clip.start + clip.duration;
+    if (o.start > clip.start && o.start < cEnd && t >= o.start) {
+      // another clip starts over this one -> this fades out across the overlap
+      const ov = Math.min(cEnd, oEnd) - o.start;
+      if (ov > 0.01) a *= clamp(1 - (t - o.start) / ov, 0, 1);
+    }
+    if (oEnd > clip.start && oEnd < cEnd && t < oEnd && o.start < clip.start) {
+      // this clip starts over a previous one -> fade in across the overlap
+      const ov = oEnd - clip.start;
+      if (ov > 0.01) a *= clamp((t - clip.start) / ov, 0, 1);
+    }
+  });
+  return clamp(a, 0, 1);
+}
+function fadeFactorAudio(clip, t) {
+  const local = t - clip.start;
+  let a = 1;
+  if (clip.fadeIn > 0 && local < clip.fadeIn) a *= clamp(local / clip.fadeIn, 0, 1);
+  if (clip.fadeOut > 0 && local > clip.duration - clip.fadeOut)
+    a *= clamp((clip.duration - local) / clip.fadeOut, 0, 1);
+  return a;
+}
+
+function drawClipContent(c, w, h, clip, t) {
+  const m = media.get(clip.mediaId);
+  const local = t - clip.start;
+  const srcT = clip.offset + local * clip.speed;
+  // transition transforms
+  let extraScale = 1, extraX = 0, dipAlpha = 0;
+  const applyTrans = (type, p, entering) => {
+    if (type === "zoom") extraScale *= entering ? (1.25 - 0.25 * p) : (1 + 0.25 * p);
+    else if (type === "slide") extraX += (entering ? (1 - p) : -p) * w * 0.55;
+    else if (type === "dip") dipAlpha = Math.max(dipAlpha, entering ? 1 - p : p);
+  };
+  if (clip.fadeIn > 0 && local < clip.fadeIn) applyTrans(clip.transIn, clamp(local / clip.fadeIn, 0, 1), true);
+  if (clip.fadeOut > 0 && local > clip.duration - clip.fadeOut)
+    applyTrans(clip.transOut, clamp((clip.duration - local) / clip.fadeOut, 0, 1), false);
+
+  c.save();
+  c.translate(w / 2 + clip.posX / 100 * w + extraX, h / 2 + clip.posY / 100 * h);
+  c.rotate(clip.rotation * Math.PI / 180);
+  const sc = clip.scale * extraScale;
+  c.scale(sc, sc);
+  c.translate(-w / 2, -h / 2);
+
+  if (!m || m.missing) {
+    c.fillStyle = "#23262d"; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#9aa1ad"; c.textAlign = "center";
+    c.font = "600 " + Math.round(h * 0.045) + "px 'IBM Plex Sans',sans-serif";
+    c.fillText("Media belum tersambung", w / 2, h / 2 - 8);
+    c.font = Math.round(h * 0.032) + "px 'IBM Plex Sans',sans-serif";
+    c.fillText(m ? "Impor ulang file: " + m.name : "", w / 2, h / 2 + h * 0.05);
+  } else if (m.kind === "scene") {
+    drawScene(c, w, h, m.sceneId, srcT);
+  } else if (m.kind === "color") {
+    c.fillStyle = clip.color; c.fillRect(0, 0, w, h);
+  } else if (m.kind === "text") {
+    drawTextClip(c, w, h, clip);
+  } else if (m.kind === "image") {
+    if (m.img && (m.img.naturalWidth || m.img.width)) drawFitted(c, w, h, m.img, m.width, m.height, clip.fit);
+    else { c.fillStyle = "#1a1c20"; c.fillRect(0, 0, w, h); }
+  } else if (m.kind === "video") {
+    const el = ensureClipEl(clip);
+    if (el && el.readyState >= 2 && el.videoWidth) drawFitted(c, w, h, el, el.videoWidth, el.videoHeight, clip.fit);
+    else {
+      c.fillStyle = "#14161a"; c.fillRect(0, 0, w, h);
+      c.fillStyle = "#6d7480"; c.textAlign = "center";
+      c.font = Math.round(h * 0.035) + "px 'IBM Plex Sans',sans-serif";
+      c.fillText("Memuat " + m.name + "…", w / 2, h / 2);
+    }
+  }
+  c.restore();
+  if (dipAlpha > 0.003) {
+    c.save(); c.globalAlpha = dipAlpha; c.fillStyle = "#000"; c.fillRect(0, 0, w, h); c.restore();
+  }
+}
+function drawFitted(c, w, h, src, sw, sh, fit) {
+  const scale = fit === "contain" ? Math.min(w / sw, h / sh) : Math.max(w / sw, h / sh);
+  const dw = sw * scale, dh = sh * scale;
+  c.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+function drawTextClip(c, w, h, clip) {
+  const tx = clip.text;
+  const lines = String(tx.content || "").split("\n");
+  const base = tx.size * (h / 720);
+  const lineH = base * 1.28;
+  const totalH = lines.length * lineH;
+  const cy = tx.y / 100 * h;
+  c.save();
+  c.textAlign = tx.align;
+  c.textBaseline = "middle";
+  const x = tx.align === "left" ? w * 0.06 : tx.align === "right" ? w * 0.94 : w / 2;
+  // background bar
+  if (tx.bg && tx.bg !== "rgba(0,0,0,0)") {
+    c.font = (tx.bold ? "700 " : "400 ") + base + "px 'IBM Plex Sans',sans-serif";
+    let maxW = 0;
+    lines.forEach((ln, i) => {
+      c.font = (tx.bold ? "700 " : "400 ") + (i === 0 ? base : base * 0.52) + "px 'IBM Plex Sans',sans-serif";
+      maxW = Math.max(maxW, c.measureText(ln).width);
+    });
+    const padX = base * 0.55, padY = base * 0.32;
+    const bx = tx.align === "left" ? x - padX : tx.align === "right" ? x - maxW - padX : x - maxW / 2 - padX;
+    c.fillStyle = tx.bg;
+    const bw = maxW + padX * 2, bh = totalH + padY * 2;
+    const r = Math.min(16, bh / 3);
+    c.beginPath();
+    c.roundRect(bx, cy - bh / 2, bw, bh, r);
+    c.fill();
+  }
+  lines.forEach((ln, i) => {
+    const size = i === 0 ? base : base * 0.52;
+    c.font = (tx.bold ? "700 " : "400 ") + size + "px 'IBM Plex Sans',sans-serif";
+    const y = cy - totalH / 2 + lineH * (i + 0.5);
+    if (tx.shadow) { c.shadowColor = "rgba(0,0,0,.75)"; c.shadowBlur = size * 0.16; c.shadowOffsetY = size * 0.045; }
+    else { c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetY = 0; }
+    c.fillStyle = tx.color;
+    c.fillText(ln, x, y);
+  });
+  c.restore();
+}
+
+let lastDrawTs = 0, drawQueued = false;
+function drawFrame(force) {
+  // Gabungkan permintaan gambar yang datang beruntun (geser slider/scrub di layar
+  // sentuh bisa 60-120x/detik) jadi maksimal ~30x/detik di mode Ringan.
+  const now = performance.now();
+  const minGap = exporting ? 0 : state.perf === "lite" ? 33 : 16;
+  if (!force && now - lastDrawTs < minGap) {
+    if (!drawQueued) {
+      drawQueued = true;
+      requestAnimationFrame(() => { drawQueued = false; drawFrame(true); });
+    }
+    return;
+  }
+  lastDrawTs = now;
+  drawFrameNow();
+}
+function drawFrameNow() {
+  const w = canvas.width, h = canvas.height, t = state.playhead;
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1; ctx.filter = "none";
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+
+  // video tracks bottom -> top (display order is top-first, so reverse)
+  const vTracks = state.tracks.filter(tr => tr.type === "video" && !tr.hidden).slice().reverse();
+  vTracks.forEach(tr => {
+    state.clips
+      .filter(c => c.trackId === tr.id && t >= c.start && t < c.start + c.duration)
+      .forEach(clip => {
+        const alpha = clipAlpha(clip, t);
+        if (alpha <= 0.002) return;
+        const g = clip.grade;
+        if (gradeIsNeutral(g)) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          drawClipContent(ctx, w, h, clip, t);
+          ctx.restore();
+        } else {
+          // render layer offscreen so grade overlays only affect this clip's pixels
+          const lc = layerCtx;
+          lc.save();
+          lc.globalCompositeOperation = "source-over"; lc.globalAlpha = 1;
+          lc.clearRect(0, 0, w, h);
+          lc.filter = gradeFilter(g);
+          drawClipContent(lc, w, h, clip, t);
+          lc.filter = "none";
+          lc.restore();
+          // Klip yang memenuhi frame secara opak tidak butuh mask: lewati dua
+          // salinan full-frame (ini penghematan besar di HP).
+          const m = media.get(clip.mediaId);
+          const local = t - clip.start;
+          const transShaped =
+            (clip.fadeIn > 0 && local < clip.fadeIn && (clip.transIn === "zoom" || clip.transIn === "slide")) ||
+            (clip.fadeOut > 0 && local > clip.duration - clip.fadeOut && (clip.transOut === "zoom" || clip.transOut === "slide"));
+          const fillsFrame = !transShaped && !clip.rotation && clip.scale === 1 &&
+            !clip.posX && !clip.posY && m &&
+            (m.kind === "scene" || m.kind === "color" ||
+             ((m.kind === "video" || m.kind === "image") && clip.fit === "cover"));
+          if (!fillsFrame) {
+            const mc = maskCtx;
+            mc.save(); mc.globalCompositeOperation = "source-over"; mc.globalAlpha = 1;
+            mc.clearRect(0, 0, w, h); mc.drawImage(layerCanvas, 0, 0); mc.restore();
+          }
+          applyGradeOverlays(lc, w, h, g, t);
+          if (!fillsFrame) {
+            lc.save(); lc.globalCompositeOperation = "destination-in";
+            lc.drawImage(maskCanvas, 0, 0); lc.restore();
+          }
+          ctx.save(); ctx.globalAlpha = alpha;
+          ctx.drawImage(layerCanvas, 0, 0);
+          ctx.restore();
+        }
+      });
+  });
+
+  // master grade
+  const mg = state.masterGrade;
+  if (!gradeIsNeutral(mg)) {
+    const mc = maskCtx;
+    mc.save(); mc.globalCompositeOperation = "source-over"; mc.globalAlpha = 1; mc.filter = "none";
+    mc.clearRect(0, 0, w, h); mc.drawImage(canvas, 0, 0); mc.restore();
+    ctx.save();
+    ctx.filter = gradeFilter(mg);
+    ctx.drawImage(maskCanvas, 0, 0);
+    ctx.filter = "none";
+    ctx.restore();
+    applyGradeOverlays(ctx, w, h, mg, t);
+  }
+  drawHistogram();
+}
+
+/* histogram scope (throttled) */
+const histOff = document.createElement("canvas");
+histOff.width = 96; histOff.height = 54;
+let lastHist = 0;
+function drawHistogram() {
+  if (exporting) return;
+  const now = performance.now();
+  const gap = state.perf === "lite" ? 700 : state.perf === "balanced" ? 400 : 220;
+  if (now - lastHist < gap) return;
+  lastHist = now;
+  const hc = $("#histCanvas");
+  if (!hc || $("#tab-grade").hidden) return;
+  const rect = hc.getBoundingClientRect();
+  if (rect.bottom < 0 || rect.top > innerHeight) return; // di luar layar: jangan hitung
+  const hctx = histOff.getContext("2d");
+  try {
+    hctx.drawImage(canvas, 0, 0, 96, 54);
+    const data = hctx.getImageData(0, 0, 96, 54).data;
+    const bins = [new Float32Array(64), new Float32Array(64), new Float32Array(64)];
+    for (let i = 0; i < data.length; i += 16) {
+      bins[0][data[i] >> 2]++; bins[1][data[i + 1] >> 2]++; bins[2][data[i + 2] >> 2]++;
+    }
+    const c = hc.getContext("2d");
+    const W = hc.width, H = hc.height;
+    c.clearRect(0, 0, W, H);
+    c.strokeStyle = "rgba(255,255,255,.09)"; c.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      c.beginPath(); c.moveTo(W * i / 4, 0); c.lineTo(W * i / 4, H); c.stroke();
+    }
+    const cols = ["rgba(255,90,90,.75)", "rgba(90,230,140,.65)", "rgba(90,150,255,.75)"];
+    let max = 1;
+    bins.forEach(b => b.forEach(v => { if (v > max) max = v; }));
+    bins.forEach((b, ch) => {
+      c.fillStyle = cols[ch];
+      c.beginPath(); c.moveTo(0, H);
+      for (let i = 0; i < 64; i++) {
+        const y = H - Math.sqrt(b[i] / max) * (H - 4);
+        c.lineTo(i / 63 * W, y);
+      }
+      c.lineTo(W, H); c.closePath();
+      c.globalCompositeOperation = "screen";
+      c.fill();
+      c.globalCompositeOperation = "source-over";
+    });
+  } catch (e) { /* canvas tainted or not ready — skip scope */ }
+}
+
+/* ---------- Media elements & audio graph ---------- */
+const allEls = new Set();
+function ensureClipEl(clip) {
+  const m = media.get(clip.mediaId);
+  if (!m || (m.kind !== "video" && m.kind !== "audio") || !m.url) return null;
+  if (clip._el && clip._elSrc === m.url) return clip._el;
+  if (clip._el) { try { clip._el.pause(); } catch (e) {} }
+  const el = document.createElement(m.kind === "video" ? "video" : "audio");
+  el.src = m.url;
+  el.preload = "metadata"; // jangan decode semua klip di awal; HP cepat penuh
+  el.playsInline = true;
+  el.crossOrigin = "anonymous";
+  clip._el = el; clip._elSrc = m.url;
+  clip._gain = null; clip._pan = null; clip._routed = false;
+  allEls.add(el);
+  el.addEventListener("seeked", () => { if (!state.playing) drawFrame(); });
+  el.addEventListener("loadeddata", () => { if (!state.playing) drawFrame(); });
+  if (audioCtx) routeClipAudio(clip);
+  return el;
+}
+function pauseAllMedia() {
+  allEls.forEach(el => { try { el.pause(); } catch (e) {} });
+}
+
+let audioCtx = null, masterGain = null, monitorGain = null, exportDest = null;
+function ensureAudioGraph() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    state.clips.forEach(c => { ensureClipEl(c); routeClipAudio(c); });
+    return true;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    monitorGain = audioCtx.createGain();
+    exportDest = audioCtx.createMediaStreamDestination();
+    masterGain.connect(monitorGain);
+    monitorGain.connect(audioCtx.destination);
+    masterGain.connect(exportDest);
+    masterGain.gain.value = state.masterVolume;
+    state.clips.forEach(c => { ensureClipEl(c); routeClipAudio(c); });
+    return true;
+  } catch (e) { audioCtx = null; return false; }
+}
+function routeClipAudio(clip) {
+  const el = clip._el;
+  if (!audioCtx || !el || clip._routed) return;
+  try {
+    const src = audioCtx.createMediaElementSource(el);
+    clip._gain = audioCtx.createGain();
+    clip._pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+    src.connect(clip._gain);
+    if (clip._pan) { clip._gain.connect(clip._pan); clip._pan.connect(masterGain); }
+    else clip._gain.connect(masterGain);
+    clip._routed = true;
+  } catch (e) { clip._routed = false; }
+}
+
+/* keep every clip's media element in sync with the playhead */
+function syncMedia() {
+  const t = state.playhead;
+  state.clips.forEach(clip => {
+    const m = media.get(clip.mediaId);
+    if (!m || (m.kind !== "video" && m.kind !== "audio")) return;
+    const el = ensureClipEl(clip);
+    if (!el) return;
+    const tr = trackById(clip.trackId);
+    const active = t >= clip.start && t < clip.start + clip.duration;
+    if (!active) {
+      if (!el.paused) el.pause();
+      return;
+    }
+    if (el.preload !== "auto") el.preload = "auto";
+    const expected = clip.offset + (t - clip.start) * clip.speed;
+    // volume / pan
+    const audible = tr && !tr.muted && !(tr.type === "video" && tr.hidden);
+    const vol = audible ? clip.volume * tr.volume * fadeFactorAudio(clip, t) : 0;
+    if (clip._gain && audioCtx) {
+      if (Math.abs((clip._lastVol != null ? clip._lastVol : -9) - vol) > 0.008) {
+        clip._lastVol = vol;
+        clip._gain.gain.setTargetAtTime(clamp(vol, 0, 1.5), audioCtx.currentTime, 0.03);
+      }
+      if (clip._pan && clip._lastPan !== clip.pan) {
+        clip._lastPan = clip.pan;
+        clip._pan.pan.setTargetAtTime(clamp(clip.pan, -1, 1), audioCtx.currentTime, 0.03);
+      }
+      if (el.volume !== 1) el.volume = 1;
+    } else {
+      const v = clamp(vol * state.masterVolume, 0, 1);
+      if (Math.abs(el.volume - v) > 0.008) el.volume = v;
+    }
+    if (state.playing) {
+      el.playbackRate = clamp(clip.speed, 0.1, 4);
+      if (Math.abs(el.currentTime - expected) > 0.4 && el.readyState >= 1) {
+        try { el.currentTime = expected; } catch (e) {}
+      }
+      if (el.paused) {
+        if (el.readyState >= 1 && Math.abs(el.currentTime - expected) > 0.12) {
+          try { el.currentTime = expected; } catch (e) {}
+        }
+        const p = el.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } else {
+      if (!el.paused) el.pause();
+      if (el.readyState >= 1 && Math.abs(el.currentTime - expected) > 0.04) {
+        const now = performance.now();
+        if (!clip._lastSeek || now - clip._lastSeek > 90 || Math.abs((clip._seekTarget || 0) - expected) > 0.04) {
+          clip._lastSeek = now; clip._seekTarget = expected;
+          try { el.currentTime = expected; } catch (e) {}
+        }
+      }
+    }
+  });
+}
+
+/* ---------- Transport ---------- */
+let lastTs = 0, lastFrameDrawTs = 0, exporting = false, onPlaybackEnd = null;
+function setPlaying(on) {
+  if (on) {
+    ensureAudioGraph();
+    if (state.playhead >= projectDuration() - 0.02) state.playhead = 0;
+    state.playing = true;
+  } else {
+    state.playing = false;
+    pauseAllMedia();
+  }
+  $("#playIcon").innerHTML = state.playing
+    ? '<path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/>'
+    : '<path d="M7 4.5v15l13-7.5z"/>';
+  syncMedia(); drawFrame(); updateTransportUI();
+}
+function seek(t, keepPlaying) {
+  state.playhead = clamp(t, 0, projectDuration());
+  syncMedia(); drawFrame(); updateTransportUI(); positionPlayhead();
+}
+let lastTcNow = "", lastTcTotal = "";
+function updateTransportUI() {
+  const a = fmtTC(state.playhead, state.fps), b = "/ " + fmtDur(projectDuration());
+  if (a !== lastTcNow) { lastTcNow = a; $("#tcNow").textContent = a; }
+  if (b !== lastTcTotal) { lastTcTotal = b; $("#tcTotal").textContent = b; }
+}
+function rafLoop(ts) {
+  requestAnimationFrame(rafLoop);
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
+  lastTs = ts;
+  if (state.playing) {
+    state.playhead += dt;
+    const dur = projectDuration();
+    if (state.playhead >= dur) {
+      if (exporting) {
+        state.playhead = dur;
+        syncMedia(); drawFrame(); updateTransportUI(); positionPlayhead();
+        setPlaying(false);
+        if (onPlaybackEnd) { const cb = onPlaybackEnd; onPlaybackEnd = null; cb(); }
+        return;
+      }
+      if (state.loop) {
+        state.playhead = 0;
+        pauseAllMedia();
+      } else {
+        state.playhead = dur;
+        setPlaying(false);
+      }
+    }
+    // Batasi gambar preview: 24fps di mode Ringan, 30fps Seimbang.
+    // Audio tetap jalan mulus karena elemen media memutar sendiri.
+    const cap = exporting ? state.fps
+      : state.perf === "lite" ? Math.min(state.fps, 24) : Math.min(state.fps, 30);
+    if (ts - lastFrameDrawTs < 1000 / cap - 1) return;
+    lastFrameDrawTs = ts;
+    syncMedia();
+    drawFrame();
+    updateTransportUI();
+    positionPlayhead();
+    followPlayhead();
+    if (exporting) updateExportProgress();
+  }
+}
+</script>
+<script>
+/* ---------- Media pool ---------- */
+const KIND_LABEL = { video:"Video", audio:"Audio", image:"Foto", scene:"Contoh", text:"Teks", color:"Warna" };
+function renderPool() {
+  const grid = $("#mediaGrid");
+  grid.innerHTML = "";
+  media.forEach(m => {
+    if (m.kind === "text" || m.kind === "color") return; // generators have their own buttons
+    const card = document.createElement("div");
+    card.className = "media-card";
+    card.draggable = true;
+    card.title = "Seret ke timeline, atau tekan tombol di bawah";
+    const thumb = m.thumb
+      ? '<img src="' + m.thumb + '" alt="">'
+      : '<div style="height:100%;display:grid;place-items:center;color:#6d7480;font-size:22px">' +
+        (m.kind === "audio" ? "♪" : "▦") + "</div>";
+    card.innerHTML =
+      '<div class="thumb">' + thumb +
+      '<span class="kind-badge">' + (KIND_LABEL[m.kind] || m.kind) + "</span>" +
+      (m.duration ? '<span class="dur">' + fmtDur(m.duration) + "</span>" : "") +
+      '</div><div class="meta"><div class="name"></div>' +
+      '<button class="btn small add">＋ Ke Timeline</button></div>';
+    card.querySelector(".name").textContent = m.name + (m.missing ? " (belum tersambung)" : "");
+    card.querySelector(".add").addEventListener("click", () => addMediaToTimeline(m.id));
+    card.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("text/plain", m.id);
+      e.dataTransfer.effectAllowed = "copy";
+    });
+    grid.appendChild(card);
+  });
+}
+function trackEnd(trackId) {
+  let end = 0;
+  state.clips.forEach(c => { if (c.trackId === trackId) end = Math.max(end, c.start + c.duration); });
+  return end;
+}
+function firstTrackOfType(type, preferId) {
+  if (preferId && trackById(preferId) && trackById(preferId).type === type) return trackById(preferId);
+  return state.tracks.find(t => t.type === type);
+}
+function addMediaToTimeline(mediaId, atTime, trackId) {
+  const m = media.get(mediaId);
+  if (!m) return null;
+  const isAudio = m.kind === "audio";
+  const tr = trackId ? trackById(trackId) : firstTrackOfType(isAudio ? "audio" : "video", isAudio ? "a1" : "v1");
+  if (!tr) { toast("Tidak ada track " + (isAudio ? "audio" : "video") + ". Tambahkan track dulu."); return null; }
+  const dur = m.kind === "image" || m.kind === "scene" ? Math.min(m.duration || 5, m.kind === "scene" ? 6 : 5)
+            : (m.duration || 5);
+  const start = atTime != null ? atTime : trackEnd(tr.id);
+  const clip = makeClip(mediaId, tr.id, start, dur, 0);
+  state.clips.push(clip);
+  state.selectedClipId = clip.id;
+  ensureClipEl(clip);
+  pushHist();
+  renderTimeline(); renderInspector(); seek(clip.start);
+  return clip;
+}
+function addTitleClip() {
+  const tr = firstTrackOfType("video", "v2");
+  const clip = makeClip("gen-text", tr.id, state.playhead, 4, 0);
+  clip.text = { content: "Judul Film\n— subjudul —", size: 64, color: "#ffffff",
+                bg: "rgba(0,0,0,0)", align: "center", y: 78, bold: true, shadow: true };
+  clip.fadeIn = 0.5; clip.fadeOut = 0.5;
+  state.clips.push(clip);
+  state.selectedClipId = clip.id;
+  pushHist(); renderTimeline(); renderInspector(); drawFrame();
+  switchTab("text");
+  toast("Judul ditambahkan di playhead. Ubah isinya di tab Teks.");
+}
+function addColorClip() {
+  const tr = firstTrackOfType("video", "v1");
+  const clip = makeClip("gen-color", tr.id, trackEnd(tr.id), 3, 0);
+  state.clips.push(clip);
+  state.selectedClipId = clip.id;
+  pushHist(); renderTimeline(); renderInspector(); seek(clip.start);
+  switchTab("clip");
+}
+
+/* ---------- Import ---------- */
+function probeMediaFile(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const type = file.type || "";
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    let kind = null;
+    if (type.startsWith("video/") || ["mp4","mov","webm","mkv","m4v"].includes(ext)) kind = "video";
+    else if (type.startsWith("audio/") || ["mp3","wav","ogg","m4a","aac","flac"].includes(ext)) kind = "audio";
+    else if (type.startsWith("image/") || ["jpg","jpeg","png","webp","gif"].includes(ext)) kind = "image";
+    if (!kind) { URL.revokeObjectURL(url); resolve(null); return; }
+
+    if (kind === "image") {
+      const img = new Image();
+      img.onload = () => {
+        // Thumbnail kecil + salinan preview maks 1600px: foto kamera HP bisa
+        // 4000px+, menggambarnya utuh tiap frame sangat memberatkan.
+        let thumb = url, drawable = img;
+        try {
+          const tc = document.createElement("canvas");
+          const ts2 = Math.min(1, 320 / img.naturalWidth);
+          tc.width = Math.max(2, Math.round(img.naturalWidth * ts2));
+          tc.height = Math.max(2, Math.round(img.naturalHeight * ts2));
+          tc.getContext("2d").drawImage(img, 0, 0, tc.width, tc.height);
+          thumb = tc.toDataURL("image/jpeg", 0.8);
+          const big = Math.max(img.naturalWidth, img.naturalHeight);
+          if (big > 1600) {
+            const pc = document.createElement("canvas");
+            const ps = 1600 / big;
+            pc.width = Math.round(img.naturalWidth * ps);
+            pc.height = Math.round(img.naturalHeight * ps);
+            pc.getContext("2d").drawImage(img, 0, 0, pc.width, pc.height);
+            drawable = pc;
+          }
+        } catch (e) {}
+        resolve({ name: file.name, kind, url, duration: 5,
+          width: img.naturalWidth, height: img.naturalHeight, img: drawable, thumb });
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+      return;
+    }
+    const el = document.createElement(kind);
+    el.preload = "metadata"; el.src = url; el.muted = true; el.playsInline = true;
+    const fail = () => resolve({ name: file.name, kind, url, duration: 0, thumb: null });
+    el.addEventListener("error", fail, { once: true });
+    el.addEventListener("loadedmetadata", () => {
+      const info = { name: file.name, kind, url, duration: isFinite(el.duration) ? el.duration : 0,
+                     width: el.videoWidth || 0, height: el.videoHeight || 0, thumb: null };
+      if (kind === "video" && el.videoWidth) {
+        const grab = () => {
+          try {
+            const c = document.createElement("canvas");
+            const scale = 320 / el.videoWidth;
+            c.width = 320; c.height = Math.max(2, Math.round(el.videoHeight * scale));
+            c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+            info.thumb = c.toDataURL("image/jpeg", 0.8);
+          } catch (e) {}
+          resolve(info);
+        };
+        el.addEventListener("seeked", grab, { once: true });
+        try { el.currentTime = Math.min(1, (info.duration || 2) / 3); }
+        catch (e) { resolve(info); }
+        setTimeout(() => resolve(info), 2500);
+      } else resolve(info);
+    }, { once: true });
+  });
+}
+let peaksQueue = Promise.resolve();
+async function computePeaks(file) {
+  let tmp = null;
+  try {
+    const buf = await file.arrayBuffer();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    tmp = new AC();
+    const audio = await tmp.decodeAudioData(buf); // tanpa salinan buffer ekstra
+    const ch = audio.getChannelData(0);
+    const N = 600, peaks = new Float32Array(N);
+    const block = Math.max(1, Math.floor(ch.length / N));
+    for (let i = 0; i < N; i++) {
+      let max = 0;
+      const start = i * block;
+      for (let j = 0; j < block; j += Math.max(1, Math.floor(block / 60))) {
+        const v = Math.abs(ch[start + j] || 0);
+        if (v > max) max = v;
+      }
+      peaks[i] = max;
+    }
+    return peaks;
+  } catch (e) { return null; }
+  finally { if (tmp) { try { tmp.close(); } catch (e) {} } }
+}
+async function importFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  toast("Mengimpor " + files.length + " file…");
+  let added = 0, relinked = 0;
+  for (const file of files) {
+    const info = await probeMediaFile(file);
+    if (!info) continue;
+    // relink a missing media entry with the same file name (opened project)
+    let existing = null;
+    media.forEach(m => { if (m.missing && m.name === info.name) existing = m; });
+    if (existing) {
+      Object.assign(existing, info, { missing: false });
+      state.clips.forEach(c => { if (c.mediaId === existing.id) { c._el = null; ensureClipEl(c); } });
+      relinked++;
+    } else {
+      info.id = uid();
+      media.set(info.id, info);
+      // auto-place: video/foto berurutan di V1, audio mulai di A1
+      const isAudio = info.kind === "audio";
+      const tr = firstTrackOfType(isAudio ? "audio" : "video", isAudio ? "a1" : "v1");
+      if (tr) {
+        const dur = info.kind === "image" ? 5 : (info.duration || 5);
+        const start = isAudio && trackEnd(tr.id) === 0 ? 0 : trackEnd(tr.id);
+        const clip = makeClip(info.id, tr.id, start, dur, 0);
+        state.clips.push(clip);
+        state.selectedClipId = clip.id;
+        ensureClipEl(clip);
+      }
+      added++;
+    }
+    // Waveform: decodeAudioData memuat SELURUH file ke RAM. Untuk video besar
+    // di HP ini penyebab macet/kehabisan memori, jadi dibatasi ukurannya dan
+    // dikerjakan satu per satu di belakang layar.
+    const peaksLimit = info.kind === "audio" ? 60 * 1048576 : 25 * 1048576;
+    if ((info.kind === "audio" || info.kind === "video") && file.size <= peaksLimit) {
+      const target = existing || info;
+      peaksQueue = peaksQueue.then(() => computePeaks(file)).then(peaks => {
+        if (!peaks) return;
+        target.peaks = peaks;
+        renderTimeline();
+      }).catch(() => {});
+    }
+  }
+  renderPool(); renderTimeline(); renderInspector(); drawFrame(); updateTransportUI();
+  pushHist();
+  if (relinked) toast(relinked + " file tersambung kembali ke proyek.");
+  else if (added) toast(added + " media ditambahkan ke timeline. Geser klip untuk mengatur susunannya.");
+  else toast("Tidak ada file yang bisa diimpor. Pakai video, audio, atau foto.");
+}
+
+/* ---------- Timeline rendering ---------- */
+const LANE_H = { video: 58, audio: 50 };
+function timelineWidth() {
+  return Math.max(projectDuration() + 6, 24) * state.zoom;
+}
+function renderTimeline() {
+  const headers = $("#trackHeaders");
+  const lanes = $("#lanes");
+  const ruler = $("#ruler");
+  const W = timelineWidth();
+  $("#lanesWrap").style.width = W + "px";
+  headers.innerHTML = "";
+  lanes.innerHTML = "";
+  ruler.innerHTML = "";
+
+  const corner = document.createElement("div");
+  corner.className = "th-corner";
+  corner.textContent = fmtDur(state.playhead) + " / " + fmtDur(projectDuration());
+  corner.id = "thCorner";
+  cornerEl = corner;
+  lastCorner = "";
+  headers.appendChild(corner);
+
+  // ruler ticks
+  const rc = document.createElement("canvas");
+  const dpr = Math.min(state.perf === "lite" ? 1 : state.perf === "balanced" ? 1.5 : 2,
+    window.devicePixelRatio || 1, 8192 / Math.max(W, 1));
+  rc.width = W * dpr; rc.height = 30 * dpr;
+  rc.style.width = W + "px"; rc.style.height = "30px";
+  const rctx = rc.getContext("2d");
+  rctx.scale(dpr, dpr);
+  const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120];
+  const step = steps.find(s => s * state.zoom >= 64) || 120;
+  rctx.fillStyle = "#9aa1ad";
+  rctx.font = "10.5px 'IBM Plex Mono',monospace";
+  rctx.strokeStyle = "rgba(255,255,255,.22)";
+  for (let t = 0; t * state.zoom <= W; t += step) {
+    const x = Math.round(t * state.zoom) + 0.5;
+    rctx.beginPath(); rctx.moveTo(x, 18); rctx.lineTo(x, 30); rctx.stroke();
+    rctx.fillText(fmtDur(t), x + 4, 13);
+    const sub = step / 5;
+    rctx.strokeStyle = "rgba(255,255,255,.10)";
+    for (let i = 1; i < 5; i++) {
+      const sx = Math.round((t + sub * i) * state.zoom) + 0.5;
+      rctx.beginPath(); rctx.moveTo(sx, 24); rctx.lineTo(sx, 30); rctx.stroke();
+    }
+    rctx.strokeStyle = "rgba(255,255,255,.22)";
+  }
+  ruler.appendChild(rc);
+  state.markers.forEach(mk => {
+    const el = document.createElement("div");
+    el.className = "marker";
+    el.style.left = (mk.time * state.zoom) + "px";
+    el.title = "Penanda " + fmtDur(mk.time) + " — klik untuk lompat, Alt+klik untuk hapus";
+    el.addEventListener("pointerdown", e => {
+      e.stopPropagation();
+      if (e.altKey) {
+        state.markers = state.markers.filter(x => x.id !== mk.id);
+        pushHist(); renderTimeline();
+      } else seek(mk.time);
+    });
+    ruler.appendChild(el);
+  });
+
+  state.tracks.forEach(tr => {
+    const head = document.createElement("div");
+    head.className = "track-head";
+    head.style.height = LANE_H[tr.type] + "px";
+    head.innerHTML =
+      '<div class="tname"><b></b><span>' + (tr.type === "video" ? "Video" : "Audio") + "</span></div>" +
+      '<button class="th-btn mute" title="' + (tr.type === "video" ? "Sembunyikan track" : "Bisukan track") + '">' +
+        (tr.type === "video"
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+          : "M") +
+      "</button>" +
+      '<button class="th-btn lock" title="Kunci track">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>' +
+      "</button>" +
+      '<button class="th-btn del" title="Hapus track">✕</button>';
+    head.querySelector(".tname b").textContent = tr.name;
+    const muteBtn = head.querySelector(".mute");
+    const isOff = tr.type === "video" ? tr.hidden : tr.muted;
+    if (isOff) muteBtn.classList.add("on", "red");
+    muteBtn.addEventListener("click", () => {
+      if (tr.type === "video") tr.hidden = !tr.hidden; else tr.muted = !tr.muted;
+      pushHist(); renderTimeline(); syncMedia(); drawFrame();
+    });
+    const lockBtn = head.querySelector(".lock");
+    if (tr.locked) lockBtn.classList.add("on");
+    lockBtn.addEventListener("click", () => {
+      tr.locked = !tr.locked;
+      pushHist(); renderTimeline();
+    });
+    head.querySelector(".del").addEventListener("click", () => {
+      if (state.tracks.filter(t => t.type === tr.type).length <= 1) {
+        toast("Minimal harus ada satu track " + tr.type + ".");
+        return;
+      }
+      state.clips = state.clips.filter(c => c.trackId !== tr.id);
+      state.tracks = state.tracks.filter(t => t.id !== tr.id);
+      if (!selectedClip()) state.selectedClipId = null;
+      pushHist(); renderTimeline(); renderInspector(); syncMedia(); drawFrame();
+    });
+    headers.appendChild(head);
+
+    const lane = document.createElement("div");
+    lane.className = "lane " + tr.type;
+    lane.dataset.trackId = tr.id;
+    lane.style.height = LANE_H[tr.type] + "px";
+    lane.style.width = W + "px";
+    lane.addEventListener("pointerdown", e => {
+      if (e.target !== lane) return;
+      state.selectedClipId = null;
+      renderTimeline(); renderInspector();
+      seek(xToTime(e));
+    });
+    lane.addEventListener("dragover", e => { e.preventDefault(); lane.classList.add("drop-hint"); });
+    lane.addEventListener("dragleave", () => lane.classList.remove("drop-hint"));
+    lane.addEventListener("drop", e => {
+      e.preventDefault(); lane.classList.remove("drop-hint");
+      const mediaId = e.dataTransfer.getData("text/plain");
+      const m = media.get(mediaId);
+      if (!m) return;
+      const wantAudio = m.kind === "audio";
+      if ((tr.type === "audio") !== wantAudio) {
+        toast(wantAudio ? "File audio harus masuk track audio." : "File video/foto harus masuk track video.");
+        return;
+      }
+      addMediaToTimeline(mediaId, Math.max(0, xToTime(e)), tr.id);
+    });
+    lanes.appendChild(lane);
+  });
+
+  // clips
+  state.clips.forEach(clip => {
+    const lane = lanes.querySelector('[data-track-id="' + clip.trackId + '"]');
+    if (!lane) return;
+    lane.appendChild(buildClipEl(clip));
+  });
+  cachedHeaderW = headers.offsetWidth || cachedHeaderW;
+  positionPlayhead();
+  updateTransportUI();
+}
+let timelineQueued = false;
+function scheduleRenderTimeline() {
+  if (timelineQueued) return;
+  timelineQueued = true;
+  requestAnimationFrame(() => { timelineQueued = false; renderTimeline(); });
+}
+function clipClass(clip) {
+  const m = media.get(clip.mediaId);
+  if (!m) return "video";
+  if (m.kind === "audio") return "audio";
+  if (m.kind === "text") return "text";
+  if (m.kind === "color") return "color";
+  const tr = trackById(clip.trackId);
+  return tr && tr.id !== "v1" && state.tracks.filter(t => t.type === "video").length > 1 &&
+         tr !== state.tracks.filter(t => t.type === "video").slice(-1)[0] ? "overlay" : "video";
+}
+function clipLabel(clip) {
+  const m = media.get(clip.mediaId);
+  if (m && m.kind === "text") return "Teks: " + String(clip.text.content).split("\n")[0];
+  if (m && m.kind === "color") return "Warna solid";
+  return m ? m.name : "Klip";
+}
+function buildClipEl(clip) {
+  const m = media.get(clip.mediaId);
+  const tr = trackById(clip.trackId);
+  const el = document.createElement("div");
+  el.className = "clip " + clipClass(clip) +
+    (clip.id === state.selectedClipId ? " selected" : "") +
+    (tr && tr.locked ? " locked" : "");
+  el.dataset.clipId = clip.id;
+  el.style.left = (clip.start * state.zoom) + "px";
+  el.style.width = Math.max(10, clip.duration * state.zoom) + "px";
+  let inner = "";
+  if (m && m.thumb && (m.kind === "video" || m.kind === "image" || m.kind === "scene"))
+    inner += '<div class="clip-bg" style="background-image:url(' + m.thumb + ')"></div>';
+  inner += '<div class="clip-shade"></div>';
+  if (m && m.peaks) inner += '<canvas class="wave"></canvas>';
+  if (clip.fadeIn > 0)
+    inner += '<div class="fade-viz in" style="width:' + Math.min(100, clip.fadeIn / clip.duration * 100) + '%"></div>';
+  if (clip.fadeOut > 0)
+    inner += '<div class="fade-viz out" style="width:' + Math.min(100, clip.fadeOut / clip.duration * 100) + '%"></div>';
+  inner += '<div class="clip-label"></div>';
+  inner += '<div class="clip-sub">' + fmtDur(clip.duration) +
+           (clip.speed !== 1 ? " · " + clip.speed.toFixed(2) + "×" : "") + "</div>";
+  inner += '<div class="handle l"></div><div class="handle r"></div>';
+  el.innerHTML = inner;
+  el.querySelector(".clip-label").textContent = clipLabel(clip);
+  if (m && m.peaks) {
+    const wave = el.querySelector("canvas.wave");
+    requestAnimationFrame(() => drawWave(wave, m, clip));
+  }
+  el.addEventListener("pointerdown", e => startClipDrag(e, clip, el));
+  el.addEventListener("dblclick", () => seek(clip.start));
+  return el;
+}
+function drawWave(canvasEl, m, clip) {
+  const wpx = Math.min(state.perf === "lite" ? 900 : 1400,
+    Math.max(10, Math.round(clip.duration * state.zoom)));
+  const hpx = 34;
+  canvasEl.width = wpx; canvasEl.height = hpx;
+  const c = canvasEl.getContext("2d");
+  c.fillStyle = "rgba(255,255,255,.75)";
+  const peaks = m.peaks;
+  const srcDur = m.duration || clip.duration;
+  for (let x = 0; x < wpx; x += 2) {
+    const srcT = clip.offset + (x / wpx) * clip.duration * clip.speed;
+    const idx = clamp(Math.floor(srcT / srcDur * peaks.length), 0, peaks.length - 1);
+    const v = peaks[idx] || 0;
+    const hh = Math.max(1.5, v * (hpx - 4));
+    c.fillRect(x, (hpx - hh) / 2, 1.4, hh);
+  }
+}
+function xToTime(e) {
+  const rect = $("#lanesWrap").getBoundingClientRect();
+  return clamp((e.clientX - rect.left) / state.zoom, 0, projectDuration() + 30);
+}
+let lastCorner = "", cachedHeaderW = 188, cornerEl = null;
+const playheadEl = $("#playhead");
+function positionPlayhead() {
+  if (playheadEl) playheadEl.style.transform = "translateX(" + (state.playhead * state.zoom) + "px)";
+  const corner = cornerEl;
+  const txt = fmtDur(state.playhead) + " / " + fmtDur(projectDuration());
+  if (corner && txt !== lastCorner) { lastCorner = txt; corner.textContent = txt; }
+}
+function followPlayhead() {
+  const sc = $("#tlScroll");
+  const headerW = cachedHeaderW;
+  const x = headerW + state.playhead * state.zoom;
+  if (x > sc.scrollLeft + sc.clientWidth - 60 || x < sc.scrollLeft + headerW) {
+    sc.scrollLeft = Math.max(0, x - headerW - 80);
+  }
+}
+
+/* ---------- Clip drag / trim ---------- */
+function snapTime(t, excludeClipId) {
+  if (!state.snap) return t;
+  const thresh = 10 / state.zoom;
+  const targets = [0, state.playhead];
+  state.markers.forEach(mk => targets.push(mk.time));
+  state.clips.forEach(c => {
+    if (c.id === excludeClipId) return;
+    targets.push(c.start, c.start + c.duration);
+  });
+  let best = t, bestD = thresh;
+  targets.forEach(x => {
+    const d = Math.abs(x - t);
+    if (d < bestD) { bestD = d; best = x; }
+  });
+  return best;
+}
+function startClipDrag(e, clip, el) {
+  e.preventDefault(); e.stopPropagation();
+  const tr = trackById(clip.trackId);
+  if (state.selectedClipId !== clip.id) {
+    state.selectedClipId = clip.id;
+    $$(".clip.selected").forEach(x => x.classList.remove("selected"));
+    el.classList.add("selected");
+    renderInspector();
+  }
+  if (tr && tr.locked) { toast("Track terkunci. Buka kuncinya di kepala track."); return; }
+  const mode = e.target.classList.contains("handle")
+    ? (e.target.classList.contains("l") ? "trimL" : "trimR") : "move";
+  const startX = e.clientX, startY = e.clientY;
+  const orig = { start: clip.start, duration: clip.duration, offset: clip.offset, trackId: clip.trackId };
+  const m = media.get(clip.mediaId);
+  const srcDur = m && (m.kind === "video" || m.kind === "audio") ? m.duration : Infinity;
+  let moved = false, lastDragSync = 0;
+  el.setPointerCapture(e.pointerId);
+
+  const onMove = ev => {
+    const dt = (ev.clientX - startX) / state.zoom;
+    if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 3) moved = true;
+    if (!moved) return;
+    if (mode === "move") {
+      let ns = Math.max(0, orig.start + dt);
+      const snappedStart = snapTime(ns, clip.id);
+      const snappedEnd = snapTime(ns + clip.duration, clip.id) - clip.duration;
+      ns = Math.abs(snappedStart - ns) <= Math.abs(snappedEnd - ns) ? snappedStart : Math.max(0, snappedEnd);
+      clip.start = ns;
+      // vertical: change track if pointer over another compatible lane
+      const laneEls = $$("#lanes .lane");
+      for (const laneEl of laneEls) {
+        const r = laneEl.getBoundingClientRect();
+        if (ev.clientY >= r.top && ev.clientY <= r.bottom) {
+          const target = trackById(laneEl.dataset.trackId);
+          const wantAudio = m && m.kind === "audio";
+          if (target && (target.type === "audio") === !!wantAudio && !target.locked &&
+              clip.trackId !== target.id) {
+            clip.trackId = target.id;
+            laneEl.appendChild(el);
+          }
+          break;
+        }
+      }
+      el.style.left = (clip.start * state.zoom) + "px";
+    } else if (mode === "trimL") {
+      let ns = clamp(orig.start + dt, 0, orig.start + orig.duration - 0.2);
+      ns = snapTime(ns, clip.id);
+      ns = clamp(ns, 0, orig.start + orig.duration - 0.2);
+      const maxBack = orig.offset / clip.speed;
+      if (orig.start - ns > maxBack) ns = orig.start - maxBack;
+      clip.offset = orig.offset + (ns - orig.start) * clip.speed;
+      clip.duration = orig.duration - (ns - orig.start);
+      clip.start = ns;
+      el.style.left = (clip.start * state.zoom) + "px";
+      el.style.width = Math.max(10, clip.duration * state.zoom) + "px";
+    } else {
+      let nd = Math.max(0.2, orig.duration + dt);
+      const snapped = snapTime(orig.start + nd, clip.id);
+      nd = Math.max(0.2, snapped - orig.start);
+      const maxDur = (srcDur - orig.offset) / clip.speed;
+      if (isFinite(maxDur)) nd = Math.min(nd, Math.max(0.2, maxDur));
+      clip.duration = nd;
+      el.style.width = Math.max(10, clip.duration * state.zoom) + "px";
+    }
+    const nowMs = performance.now();
+    if (nowMs - lastDragSync > 45) {
+      lastDragSync = nowMs;
+      syncMedia(); drawFrame(); updateTransportUI();
+    }
+  };
+  const onUp = () => {
+    el.removeEventListener("pointermove", onMove);
+    el.removeEventListener("pointerup", onUp);
+    el.removeEventListener("pointercancel", onUp);
+    if (moved) {
+      pushHist();
+      renderTimeline(); renderInspector(); syncMedia(); drawFrame();
+    }
+  };
+  el.addEventListener("pointermove", onMove);
+  el.addEventListener("pointerup", onUp);
+  el.addEventListener("pointercancel", onUp);
+}
+
+/* ---------- Clip operations ---------- */
+function splitAtPlayhead() {
+  const t = state.playhead;
+  const sel = selectedClip();
+  let targets = state.clips.filter(c => t > c.start + 0.05 && t < c.start + c.duration - 0.05);
+  if (sel && targets.includes(sel)) targets = [sel];
+  targets = targets.filter(c => { const tr = trackById(c.trackId); return tr && !tr.locked; });
+  if (!targets.length) { toast("Posisikan playhead di tengah klip, lalu tekan Potong (S)."); return; }
+  let newSel = null;
+  targets.forEach(clip => {
+    const right = deepClone(Object.keys(clip).reduce((o, k) => {
+      if (!k.startsWith("_")) o[k] = clip[k]; return o;
+    }, {}));
+    right.id = uid();
+    right.start = t;
+    right.offset = clip.offset + (t - clip.start) * clip.speed;
+    right.duration = clip.start + clip.duration - t;
+    right.fadeIn = 0;
+    clip.duration = t - clip.start;
+    clip.fadeOut = 0;
+    state.clips.push(right);
+    ensureClipEl(right);
+    newSel = right.id;
+  });
+  state.selectedClipId = newSel;
+  pushHist(); renderTimeline(); renderInspector(); syncMedia(); drawFrame();
+  toast("Klip dipotong di " + fmtDur(t) + ".");
+}
+function deleteSelected(ripple) {
+  const clip = selectedClip();
+  if (!clip) { toast("Pilih klip dulu, lalu hapus."); return; }
+  const tr = trackById(clip.trackId);
+  if (tr && tr.locked) { toast("Track terkunci."); return; }
+  if (clip._el) clip._el.pause();
+  state.clips = state.clips.filter(c => c.id !== clip.id);
+  if (ripple) {
+    state.clips.forEach(c => {
+      if (c.trackId === clip.trackId && c.start >= clip.start + clip.duration - 0.001)
+        c.start = Math.max(0, c.start - clip.duration);
+    });
+  }
+  state.selectedClipId = null;
+  pushHist(); renderTimeline(); renderInspector(); syncMedia(); drawFrame();
+}
+function duplicateSelected() {
+  const clip = selectedClip();
+  if (!clip) { toast("Pilih klip dulu untuk digandakan."); return; }
+  const copy = deepClone(Object.keys(clip).reduce((o, k) => {
+    if (!k.startsWith("_")) o[k] = clip[k]; return o;
+  }, {}));
+  copy.id = uid();
+  copy.start = trackEnd(clip.trackId);
+  state.clips.push(copy);
+  state.selectedClipId = copy.id;
+  ensureClipEl(copy);
+  pushHist(); renderTimeline(); renderInspector(); seek(copy.start);
+}
+function addTrack(type) {
+  const n = state.tracks.filter(t => t.type === type).length + 1;
+  const tr = { id: uid(), type, name: (type === "video" ? "V" : "A") + n + " · " +
+               (type === "video" ? "Video" : "Audio"),
+               volume: 1, muted: false, hidden: false, locked: false };
+  if (type === "video") state.tracks.unshift(tr); else state.tracks.push(tr);
+  pushHist(); renderTimeline();
+}
+function addMarker() {
+  if (state.markers.some(mk => Math.abs(mk.time - state.playhead) < 0.05)) {
+    toast("Sudah ada penanda di posisi ini.");
+    return;
+  }
+  state.markers.push({ id: uid(), time: state.playhead });
+  pushHist(); renderTimeline();
+  toast("Penanda ditambah di " + fmtDur(state.playhead) + ". Alt+klik untuk menghapus.");
+}
+</script>
+<script>
+/* ---------- Inspector ---------- */
+function switchTab(name) {
+  $$(".itab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  ["grade", "clip", "audio", "text"].forEach(t => {
+    $("#tab-" + t).hidden = t !== name;
+  });
+  // Panel yang baru dibuka dirender saat itu juga (panel lain tidak ikut dibangun)
+  ({ grade: renderGradePanel, clip: renderClipPanel,
+     audio: renderAudioPanel, text: renderTextPanel })[name]();
+  if (name === "grade") { lastHist = 0; drawHistogram(); }
+}
+function activeGrade() {
+  if (state.gradeScope === "master") return state.masterGrade;
+  const c = selectedClip();
+  return c ? c.grade : null;
+}
+function renderInspector() {
+  // Hanya panel yang sedang terbuka: membangun 4 panel sekaligus tiap klik klip
+  // terasa berat di HP. Panel lain dirender saat tab-nya dibuka.
+  const active = ($(".itab.active") || {}).dataset;
+  const name = active ? active.tab : "grade";
+  ({ grade: renderGradePanel, clip: renderClipPanel,
+     audio: renderAudioPanel, text: renderTextPanel })[name]();
+}
+function renderGradePanel() {
+  $("#scopeClip").classList.toggle("active", state.gradeScope === "clip");
+  $("#scopeMaster").classList.toggle("active", state.gradeScope === "master");
+  const clip = selectedClip();
+  const target = $("#gradeTarget");
+  if (state.gradeScope === "master") {
+    target.innerHTML = "Mengatur <b>seluruh film</b> sekaligus (master output), di atas grade tiap klip.";
+  } else if (clip) {
+    target.innerHTML = "Mengatur klip: <b></b>";
+    target.querySelector("b").textContent = clipLabel(clip);
+  } else {
+    target.innerHTML = "Belum ada klip terpilih — klik klip di timeline, atau pakai tab <b>Master</b>.";
+  }
+  // presets (dibangun sekali saja; handler-nya membaca target grade terkini)
+  const pg = $("#presetGrid");
+  if (!pg.children.length) PRESETS.forEach(p => {
+    const b = document.createElement("button");
+    b.className = "preset";
+    b.innerHTML = '<div class="sw" style="background:' + p.sw + '"></div><div class="pn"></div>';
+    b.querySelector(".pn").textContent = p.name;
+    b.addEventListener("click", () => {
+      const g = activeGrade();
+      if (!g) { toast("Pilih klip dulu, atau beralih ke Master."); return; }
+      const fresh = defaultGrade();
+      Object.keys(p.g).forEach(k => {
+        if (k === "wheels") fresh.wheels = deepClone(p.g.wheels);
+        else fresh[k] = p.g[k];
+      });
+      if (state.gradeScope === "master") state.masterGrade = fresh;
+      else selectedClip().grade = fresh;
+      pushHist(); renderGradePanel(); drawFrame();
+      toast("Preset “" + p.name + "” diterapkan.");
+    });
+    pg.appendChild(b);
+  });
+  // sliders
+  const wrap = $("#gradeSliders");
+  wrap.innerHTML = "";
+  const g = activeGrade();
+  GRADE_SLIDERS.forEach(([key, label, min, max]) => {
+    const row = document.createElement("div");
+    row.className = "slider-row";
+    row.innerHTML = '<div class="lab"><span></span><output></output></div>' +
+      '<input type="range" min="' + min + '" max="' + max + '" step="1">';
+    row.querySelector("span").textContent = label;
+    const input = row.querySelector("input");
+    const out = row.querySelector("output");
+    input.value = g ? g[key] : 0;
+    out.textContent = g ? g[key] : 0;
+    input.disabled = !g;
+    input.addEventListener("input", () => {
+      const gg = activeGrade(); if (!gg) return;
+      gg[key] = Number(input.value);
+      out.textContent = input.value;
+      drawFrame();
+    });
+    input.addEventListener("change", () => pushHist());
+    input.addEventListener("dblclick", () => {
+      const gg = activeGrade(); if (!gg) return;
+      gg[key] = 0; input.value = 0; out.textContent = 0;
+      pushHist(); drawFrame();
+    });
+    wrap.appendChild(row);
+  });
+  // wheels
+  const wheels = $("#wheels");
+  wheels.innerHTML = "";
+  [["lift", "LIFT · Bayangan"], ["gamma", "GAMMA · Tengah"], ["gain", "GAIN · Terang"]].forEach(([key, label]) => {
+    const wrapW = document.createElement("div");
+    wrapW.className = "wheel-wrap";
+    wrapW.innerHTML = '<div class="wheel"><div class="dot"></div></div>' +
+      '<div class="wl">' + label + '</div><div class="wv"></div>';
+    const wheel = wrapW.querySelector(".wheel");
+    const dot = wrapW.querySelector(".dot");
+    const val = wrapW.querySelector(".wv");
+    const place = () => {
+      const gg = activeGrade();
+      const wh = gg ? gg.wheels[key] : { x: 0, y: 0 };
+      dot.style.left = (50 + wh.x * 44) + "%";
+      dot.style.top = (50 + wh.y * 44) + "%";
+      const r = Math.hypot(wh.x, wh.y);
+      val.textContent = r < 0.02 ? "netral" : Math.round(r * 100) + "%";
+    };
+    place();
+    let dragging = false;
+    const setFromEvent = e => {
+      const gg = activeGrade(); if (!gg) return;
+      const r = wheel.getBoundingClientRect();
+      let x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      let y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      const len = Math.hypot(x, y);
+      if (len > 1) { x /= len; y /= len; }
+      gg.wheels[key] = { x, y };
+      place(); drawFrame();
+    };
+    wheel.addEventListener("pointerdown", e => {
+      if (!activeGrade()) { toast("Pilih klip dulu, atau beralih ke Master."); return; }
+      dragging = true; wheel.setPointerCapture(e.pointerId); setFromEvent(e);
+    });
+    wheel.addEventListener("pointermove", e => { if (dragging) setFromEvent(e); });
+    wheel.addEventListener("pointerup", () => { if (dragging) { dragging = false; pushHist(); } });
+    wheel.addEventListener("dblclick", () => {
+      const gg = activeGrade(); if (!gg) return;
+      gg.wheels[key] = { x: 0, y: 0 };
+      place(); pushHist(); drawFrame();
+    });
+    wheels.appendChild(wrapW);
+  });
+  lastHist = 0; drawHistogram();
+}
+
+function sliderField(label, min, max, step, value, fmt, onInput) {
+  const row = document.createElement("div");
+  row.className = "slider-row";
+  row.innerHTML = '<div class="lab"><span></span><output></output></div>' +
+    '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '">';
+  row.querySelector("span").textContent = label;
+  const input = row.querySelector("input");
+  const out = row.querySelector("output");
+  input.value = value;
+  out.textContent = fmt(value);
+  input.addEventListener("input", () => {
+    out.textContent = fmt(Number(input.value));
+    onInput(Number(input.value));
+  });
+  input.addEventListener("change", () => pushHist());
+  return row;
+}
+function renderClipPanel() {
+  const panel = $("#tab-clip");
+  panel.innerHTML = "";
+  const clip = selectedClip();
+  if (!clip) {
+    panel.innerHTML = '<div class="empty-note">Klik sebuah klip di timeline untuk mengatur kecepatan, posisi, ukuran, fade, dan transisinya di sini.</div>';
+    return;
+  }
+  const m = media.get(clip.mediaId);
+  const head = document.createElement("div");
+  head.innerHTML = '<h3 class="insp-h" style="margin-top:2px">Klip Terpilih</h3>' +
+    '<p style="margin:0 0 12px;font-weight:600;word-break:break-word"></p>';
+  head.querySelector("p").textContent = clipLabel(clip);
+  panel.appendChild(head);
+
+  const nums = document.createElement("div");
+  nums.className = "field-2";
+  nums.innerHTML =
+    '<div class="field"><label>Mulai (detik)</label><input type="number" id="cfStart" min="0" step="0.1"></div>' +
+    '<div class="field"><label>Durasi (detik)</label><input type="number" id="cfDur" min="0.2" step="0.1"></div>';
+  panel.appendChild(nums);
+  const cfStart = nums.querySelector("#cfStart"), cfDur = nums.querySelector("#cfDur");
+  cfStart.value = clip.start.toFixed(2);
+  cfDur.value = clip.duration.toFixed(2);
+  cfStart.addEventListener("change", () => {
+    clip.start = Math.max(0, Number(cfStart.value) || 0);
+    pushHist(); renderTimeline(); syncMedia(); drawFrame();
+  });
+  cfDur.addEventListener("change", () => {
+    let nd = Math.max(0.2, Number(cfDur.value) || 0.2);
+    if (m && (m.kind === "video" || m.kind === "audio") && m.duration)
+      nd = Math.min(nd, Math.max(0.2, (m.duration - clip.offset) / clip.speed));
+    clip.duration = nd;
+    pushHist(); renderTimeline(); syncMedia(); drawFrame(); renderClipPanel();
+  });
+
+  panel.appendChild(sliderField("Kecepatan putar", 0.25, 2, 0.05, clip.speed,
+    v => v.toFixed(2) + "×", v => { clip.speed = v; syncMedia(); }));
+  const speedRow = document.createElement("div");
+  speedRow.className = "btn-row";
+  speedRow.style.marginBottom = "12px";
+  [0.5, 0.75, 1, 1.5, 2].forEach(s => {
+    const b = document.createElement("button");
+    b.className = "btn small"; b.textContent = s + "×";
+    b.addEventListener("click", () => {
+      clip.speed = s; pushHist(); renderClipPanel(); renderTimeline(); syncMedia();
+    });
+    speedRow.appendChild(b);
+  });
+  panel.appendChild(speedRow);
+
+  const th = document.createElement("h3");
+  th.className = "insp-h"; th.textContent = "Transformasi (Pan / Crop / Zoom)";
+  panel.appendChild(th);
+  panel.appendChild(sliderField("Skala / zoom", 0.2, 3, 0.01, clip.scale,
+    v => Math.round(v * 100) + "%", v => { clip.scale = v; drawFrame(); }));
+  panel.appendChild(sliderField("Geser horizontal", -60, 60, 0.5, clip.posX,
+    v => v.toFixed(0) + "%", v => { clip.posX = v; drawFrame(); }));
+  panel.appendChild(sliderField("Geser vertikal", -60, 60, 0.5, clip.posY,
+    v => v.toFixed(0) + "%", v => { clip.posY = v; drawFrame(); }));
+  panel.appendChild(sliderField("Rotasi", -45, 45, 0.5, clip.rotation,
+    v => v.toFixed(1) + "°", v => { clip.rotation = v; drawFrame(); }));
+  panel.appendChild(sliderField("Opacity", 0, 1, 0.01, clip.opacity,
+    v => Math.round(v * 100) + "%", v => { clip.opacity = v; drawFrame(); }));
+
+  const fitField = document.createElement("div");
+  fitField.className = "field";
+  fitField.innerHTML = '<label>Penyesuaian frame</label><select id="cfFit">' +
+    '<option value="cover">Penuhi frame (crop tepi)</option>' +
+    '<option value="contain">Tampilkan utuh (letterbox)</option></select>';
+  fitField.querySelector("select").value = clip.fit;
+  fitField.querySelector("select").addEventListener("change", e => {
+    clip.fit = e.target.value; pushHist(); drawFrame();
+  });
+  panel.appendChild(fitField);
+
+  if (m && m.kind === "color") {
+    const cf = document.createElement("div");
+    cf.className = "field";
+    cf.innerHTML = '<label>Warna latar</label><input type="color" id="cfColor">';
+    const input = cf.querySelector("input");
+    input.value = clip.color;
+    input.addEventListener("input", () => { clip.color = input.value; drawFrame(); });
+    input.addEventListener("change", () => pushHist());
+    panel.appendChild(cf);
+  }
+
+  const fh = document.createElement("h3");
+  fh.className = "insp-h"; fh.textContent = "Fade & Transisi";
+  panel.appendChild(fh);
+  panel.appendChild(sliderField("Fade masuk", 0, 4, 0.1, clip.fadeIn,
+    v => v.toFixed(1) + " dtk", v => { clip.fadeIn = v; drawFrame(); }));
+  panel.appendChild(sliderField("Fade keluar", 0, 4, 0.1, clip.fadeOut,
+    v => v.toFixed(1) + " dtk", v => { clip.fadeOut = v; drawFrame(); }));
+  const trans = document.createElement("div");
+  trans.className = "field-2";
+  const opts = '<option value="fade">Fade biasa</option><option value="dip">Dip ke hitam</option>' +
+               '<option value="zoom">Zoom</option><option value="slide">Geser masuk</option>';
+  trans.innerHTML =
+    '<div class="field"><label>Transisi masuk</label><select id="cfTransIn">' + opts + "</select></div>" +
+    '<div class="field"><label>Transisi keluar</label><select id="cfTransOut">' + opts + "</select></div>";
+  trans.querySelector("#cfTransIn").value = clip.transIn;
+  trans.querySelector("#cfTransOut").value = clip.transOut;
+  trans.querySelector("#cfTransIn").addEventListener("change", e => { clip.transIn = e.target.value; pushHist(); drawFrame(); });
+  trans.querySelector("#cfTransOut").addEventListener("change", e => { clip.transOut = e.target.value; pushHist(); drawFrame(); });
+  panel.appendChild(trans);
+  const note = document.createElement("p");
+  note.className = "hint";
+  note.textContent = "Tips Vegas: tumpuk dua klip video hingga saling menimpa di track yang sama — bagian yang tumpang tindih otomatis jadi crossfade. Atur panjang tumpang tindihnya untuk mengatur durasi transisi.";
+  panel.appendChild(note);
+}
+function renderAudioPanel() {
+  const panel = $("#tab-audio");
+  panel.innerHTML = "";
+  const clip = selectedClip();
+  const m = clip ? media.get(clip.mediaId) : null;
+  const hasAudio = m && (m.kind === "video" || m.kind === "audio");
+  const head = document.createElement("h3");
+  head.className = "insp-h"; head.style.marginTop = "2px"; head.textContent = "Audio Klip";
+  panel.appendChild(head);
+  if (clip && hasAudio) {
+    const name = document.createElement("p");
+    name.style.cssText = "margin:0 0 12px;font-weight:600;word-break:break-word";
+    name.textContent = clipLabel(clip);
+    panel.appendChild(name);
+    panel.appendChild(sliderField("Volume klip", 0, 1.5, 0.01, clip.volume,
+      v => Math.round(v * 100) + "%", v => { clip.volume = v; syncMedia(); }));
+    panel.appendChild(sliderField("Pan (kiri ↔ kanan)", -1, 1, 0.05, clip.pan,
+      v => v === 0 ? "tengah" : (v < 0 ? "L" + Math.round(-v * 100) : "R" + Math.round(v * 100)),
+      v => { clip.pan = v; syncMedia(); }));
+    panel.appendChild(sliderField("Fade audio masuk", 0, 5, 0.1, clip.fadeIn,
+      v => v.toFixed(1) + " dtk", v => { clip.fadeIn = v; syncMedia(); drawFrame(); }));
+    panel.appendChild(sliderField("Fade audio keluar", 0, 5, 0.1, clip.fadeOut,
+      v => v.toFixed(1) + " dtk", v => { clip.fadeOut = v; syncMedia(); drawFrame(); }));
+  } else {
+    const note = document.createElement("div");
+    note.className = "empty-note";
+    note.textContent = clip
+      ? "Klip terpilih tidak punya audio. Pilih klip video atau audio untuk mengatur volumenya."
+      : "Klik klip video/audio di timeline untuk mengatur volume, pan, dan fade-nya.";
+    panel.appendChild(note);
+  }
+  const th = document.createElement("h3");
+  th.className = "insp-h"; th.textContent = "Mixer Track";
+  panel.appendChild(th);
+  state.tracks.forEach(tr => {
+    panel.appendChild(sliderField(tr.name, 0, 1.5, 0.01, tr.volume,
+      v => Math.round(v * 100) + "%", v => { tr.volume = v; syncMedia(); }));
+  });
+  const mh = document.createElement("h3");
+  mh.className = "insp-h"; mh.textContent = "Master";
+  panel.appendChild(mh);
+  panel.appendChild(sliderField("Volume master", 0, 1.5, 0.01, state.masterVolume,
+    v => Math.round(v * 100) + "%", v => {
+      state.masterVolume = v;
+      if (masterGain) masterGain.gain.value = v;
+      syncMedia();
+    }));
+  const note = document.createElement("p");
+  note.className = "hint";
+  note.textContent = "Untuk musik latar: impor file lagu, ia otomatis masuk track A1. Pangkas ujungnya dan beri fade keluar supaya lagu berakhir halus mengikuti film.";
+  panel.appendChild(note);
+}
+function renderTextPanel() {
+  const panel = $("#tab-text");
+  panel.innerHTML = "";
+  const clip = selectedClip();
+  const m = clip ? media.get(clip.mediaId) : null;
+  if (!clip || !m || m.kind !== "text") {
+    panel.innerHTML = '<div class="empty-note">Pilih klip teks di timeline untuk mengubah isi, ukuran, dan warnanya — atau tekan tombol <b>＋ Judul / Teks</b> untuk membuat judul baru di posisi playhead.</div>';
+    const b = document.createElement("button");
+    b.className = "btn primary";
+    b.style.marginTop = "12px";
+    b.textContent = "＋ Buat Judul di Playhead";
+    b.addEventListener("click", addTitleClip);
+    panel.appendChild(b);
+    return;
+  }
+  const tx = clip.text;
+  const head = document.createElement("h3");
+  head.className = "insp-h"; head.style.marginTop = "2px"; head.textContent = "Isi Teks";
+  panel.appendChild(head);
+  const ta = document.createElement("div");
+  ta.className = "field";
+  ta.innerHTML = '<label>Baris pertama besar, baris berikutnya kecil</label><textarea id="txContent"></textarea>';
+  const textarea = ta.querySelector("textarea");
+  textarea.value = tx.content;
+  textarea.addEventListener("input", () => { tx.content = textarea.value; drawFrame(); });
+  textarea.addEventListener("change", () => { pushHist(); renderTimeline(); });
+  panel.appendChild(ta);
+
+  panel.appendChild(sliderField("Ukuran huruf", 20, 140, 1, tx.size,
+    v => Math.round(v) + " px", v => { tx.size = v; drawFrame(); }));
+  panel.appendChild(sliderField("Posisi vertikal", 8, 94, 1, tx.y,
+    v => Math.round(v) + "%", v => { tx.y = v; drawFrame(); }));
+
+  const colors = document.createElement("div");
+  colors.className = "field-2";
+  colors.innerHTML =
+    '<div class="field"><label>Warna huruf</label><input type="color" id="txColor"></div>' +
+    '<div class="field"><label>Latar teks</label><select id="txBg">' +
+      '<option value="rgba(0,0,0,0)">Tanpa latar</option>' +
+      '<option value="rgba(0,0,0,0.45)">Hitam transparan</option>' +
+      '<option value="rgba(0,0,0,0.8)">Hitam pekat</option>' +
+      '<option value="rgba(255,255,255,0.85)">Putih</option>' +
+      '<option value="rgba(24,52,84,0.8)">Biru tua</option>' +
+    "</select></div>";
+  const colorInput = colors.querySelector("#txColor");
+  colorInput.value = tx.color;
+  colorInput.addEventListener("input", () => { tx.color = colorInput.value; drawFrame(); });
+  colorInput.addEventListener("change", () => pushHist());
+  const bgSel = colors.querySelector("#txBg");
+  bgSel.value = tx.bg;
+  bgSel.addEventListener("change", () => { tx.bg = bgSel.value; pushHist(); drawFrame(); });
+  panel.appendChild(colors);
+
+  const align = document.createElement("div");
+  align.className = "field";
+  align.innerHTML = '<label>Perataan</label><select id="txAlign">' +
+    '<option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>';
+  align.querySelector("select").value = tx.align;
+  align.querySelector("select").addEventListener("change", e => { tx.align = e.target.value; pushHist(); drawFrame(); });
+  panel.appendChild(align);
+
+  const checks = document.createElement("div");
+  checks.innerHTML =
+    '<label class="check-row"><input type="checkbox" id="txBold"> Huruf tebal</label>' +
+    '<label class="check-row"><input type="checkbox" id="txShadow"> Bayangan teks</label>';
+  const bold = checks.querySelector("#txBold"), shadow = checks.querySelector("#txShadow");
+  bold.checked = tx.bold; shadow.checked = tx.shadow;
+  bold.addEventListener("change", () => { tx.bold = bold.checked; pushHist(); drawFrame(); });
+  shadow.addEventListener("change", () => { tx.shadow = shadow.checked; pushHist(); drawFrame(); });
+  panel.appendChild(checks);
+
+  const presets = document.createElement("div");
+  presets.innerHTML = '<h3 class="insp-h">Gaya Cepat</h3>';
+  const row = document.createElement("div");
+  row.className = "btn-row";
+  [["Judul Film", { size: 84, y: 50, bg: "rgba(0,0,0,0)", bold: true }],
+   ["Lower-Third", { size: 44, y: 84, bg: "rgba(0,0,0,0.45)", bold: true }],
+   ["Subtitle", { size: 34, y: 90, bg: "rgba(0,0,0,0.8)", bold: false }]].forEach(([label, style]) => {
+    const b = document.createElement("button");
+    b.className = "btn small"; b.textContent = label;
+    b.addEventListener("click", () => {
+      Object.assign(tx, style);
+      pushHist(); renderTextPanel(); drawFrame();
+    });
+    row.appendChild(b);
+  });
+  presets.appendChild(row);
+  panel.appendChild(presets);
+}
+function renderAll() {
+  renderPool();
+  renderTimeline();
+  renderInspector();
+  drawFrame();
+  updateTransportUI();
+}
+</script>
+<script>
+/* ---------- Export / render ---------- */
+let recorder = null, exportChunks = [], exportMime = "", exportAborted = false, exportURL = null;
+function pickMime() {
+  const candidates = [
+    "video/mp4;codecs=avc1.640028,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ];
+  if (!window.MediaRecorder) return "";
+  return candidates.find(c => MediaRecorder.isTypeSupported(c)) || "";
+}
+function openExport() {
+  if (!state.clips.length) { toast("Timeline masih kosong."); return; }
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    toast("Browser ini belum mendukung render video. Coba Chrome/Edge terbaru.");
+    return;
+  }
+  const [w, h] = canvasDims(true);
+  const mime = pickMime();
+  const ext = mime.includes("mp4") ? "MP4" : "WebM";
+  $("#exportInfo").innerHTML =
+    "Proyek <b></b> · durasi " + fmtDur(projectDuration()) + " · " + w + "×" + h +
+    " · " + state.fps + " fps · format " + ext + "." +
+    (state.perf === "lite" && state.res >= 1080
+      ? " Di HP, render 1080p cukup berat — 720p jauh lebih ringan dan tetap tajam."
+      : "");
+  $("#exportInfo b").textContent = state.name;
+  $("#exportName").value = state.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "hasil-editing";
+  $("#exportSetup").hidden = false;
+  $("#exportProgress").hidden = true;
+  $("#exportResult").hidden = true;
+  $("#exportModal").classList.add("show");
+}
+function updateExportProgress() {
+  const dur = projectDuration();
+  const pct = clamp(state.playhead / dur * 100, 0, 100);
+  $("#exportBar").style.width = pct.toFixed(1) + "%";
+  $("#exportPct").textContent = fmtDur(state.playhead) + " / " + fmtDur(dur) + "  ·  " + pct.toFixed(0) + "%";
+}
+function startExport() {
+  ensureAudioGraph();
+  exportMime = pickMime();
+  exportFullRes = true;   // preview boleh kecil, hasil render tetap penuh
+  resizeCanvas();
+  const stream = canvas.captureStream(state.fps);
+  const hasAudio = state.clips.some(c => {
+    const m = media.get(c.mediaId);
+    return m && (m.kind === "video" || m.kind === "audio");
+  });
+  if (hasAudio && exportDest) {
+    exportDest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+  }
+  const bitrate = state.perf === "lite"
+    ? (state.res >= 1080 ? 8000000 : state.res >= 720 ? 5000000 : 2500000)
+    : (state.res >= 1080 ? 12000000 : state.res >= 720 ? 7000000 : 3500000);
+  try {
+    recorder = new MediaRecorder(stream, { mimeType: exportMime || undefined,
+      videoBitsPerSecond: bitrate, audioBitsPerSecond: 192000 });
+  } catch (e) {
+    try { recorder = new MediaRecorder(stream); }
+    catch (e2) {
+      exportFullRes = false; resizeCanvas();
+      toast("Render tidak bisa dimulai di browser ini."); return;
+    }
+  }
+  exportChunks = [];
+  exportAborted = false;
+  recorder.ondataavailable = e => { if (e.data && e.data.size) exportChunks.push(e.data); };
+  recorder.onstop = finishExport;
+  $("#exportSetup").hidden = true;
+  $("#exportResult").hidden = true;
+  $("#exportProgress").hidden = false;
+  $("#exportStatus").textContent = "Merender… jangan pindah tab.";
+  exporting = true;
+  if (monitorGain) monitorGain.gain.value = 0; // silent render, audio still recorded
+  setPlaying(false);
+  seek(0);
+  // give media elements a moment to seek to their start positions
+  setTimeout(() => {
+    if (exportAborted) return;
+    recorder.start(250);
+    onPlaybackEnd = () => {
+      setTimeout(() => { if (recorder && recorder.state !== "inactive") recorder.stop(); }, 120);
+    };
+    setPlaying(true);
+    updateExportProgress();
+  }, 450);
+}
+function finishExport() {
+  exporting = false;
+  exportFullRes = false;
+  resizeCanvas();
+  if (monitorGain) monitorGain.gain.value = 1;
+  if (exportAborted) {
+    $("#exportModal").classList.remove("show");
+    toast("Render dibatalkan.");
+    return;
+  }
+  const type = exportMime ? exportMime.split(";")[0] : "video/webm";
+  const blob = new Blob(exportChunks, { type });
+  if (exportURL) URL.revokeObjectURL(exportURL);
+  exportURL = URL.createObjectURL(blob);
+  const ext = type.includes("mp4") ? "mp4" : "webm";
+  const name = ($("#exportName").value.trim() || "hasil-editing") + "." + ext;
+  const dl = $("#btnExportDownload");
+  dl.href = exportURL;
+  dl.download = name;
+  $("#exportPreview").src = exportURL;
+  $("#exportDoneInfo").innerHTML = "Render selesai: <b></b> · " +
+    (blob.size / 1048576).toFixed(1) + " MB · durasi " + fmtDur(projectDuration()) + ".";
+  $("#exportDoneInfo b").textContent = name;
+  $("#exportProgress").hidden = true;
+  $("#exportResult").hidden = false;
+  toast("Render selesai. Tekan Unduh Video untuk menyimpannya.");
+}
+function abortExport() {
+  exportAborted = true;
+  onPlaybackEnd = null;
+  setPlaying(false);
+  if (recorder && recorder.state !== "inactive") recorder.stop();
+  else {
+    exporting = false; exportFullRes = false; resizeCanvas();
+    if (monitorGain) monitorGain.gain.value = 1;
+    $("#exportModal").classList.remove("show");
+  }
+}
+
+/* ---------- Project save / load ---------- */
+function saveProject() {
+  const data = {
+    app: "editor-video-web", version: 1,
+    name: state.name, aspect: state.aspect, res: state.res, fps: state.fps,
+    tracks: state.tracks, markers: state.markers,
+    masterGrade: state.masterGrade, masterVolume: state.masterVolume,
+    mediaMeta: Array.from(media.values())
+      .filter(m => !["gen-text", "gen-color"].includes(m.id))
+      .map(m => ({ id: m.id, name: m.name, kind: m.kind, sceneId: m.sceneId || null,
+                   duration: m.duration, width: m.width, height: m.height })),
+    clips: state.clips.map(c => {
+      const o = {}; for (const k in c) if (!k.startsWith("_")) o[k] = c[k]; return o;
+    })
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (state.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "proyek") + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Proyek disimpan. Impor ulang file media aslinya untuk menyambungkan klip video/audio.");
+}
+async function openProject(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.clips) || !Array.isArray(data.tracks))
+      throw new Error("format");
+    pauseAllMedia();
+    (data.mediaMeta || []).forEach(mm => {
+      if (mm.kind === "scene") {
+        if (!media.has(mm.id)) {
+          media.set(mm.id, { id: mm.id, name: mm.name, kind: "scene", sceneId: mm.sceneId,
+            duration: mm.duration || 10, width: 1280, height: 720, thumb: sceneThumb(mm.sceneId) });
+        }
+      } else if (!media.has(mm.id)) {
+        media.set(mm.id, { id: mm.id, name: mm.name, kind: mm.kind, duration: mm.duration || 0,
+          width: mm.width || 0, height: mm.height || 0, thumb: null, missing: true });
+      }
+    });
+    state.name = data.name || "Proyek";
+    state.aspect = data.aspect || "16:9";
+    state.res = data.res || 720;
+    state.fps = data.fps || 30;
+    state.tracks = data.tracks;
+    state.markers = data.markers || [];
+    state.masterGrade = data.masterGrade || defaultGrade();
+    state.masterVolume = data.masterVolume != null ? data.masterVolume : 0.9;
+    state.clips = data.clips;
+    state.selectedClipId = state.clips.length ? state.clips[0].id : null;
+    state.playhead = 0;
+    $("#projName").value = state.name;
+    $("#aspectSel").value = state.aspect;
+    $("#resSel").value = String(state.res);
+    $("#fpsSel").value = String(state.fps);
+    if (masterGain) masterGain.gain.value = state.masterVolume;
+    resizeCanvas();
+    renderAll();
+    pushHist();
+    const missing = Array.from(media.values()).filter(m => m.missing).length;
+    toast(missing
+      ? "Proyek dibuka. " + missing + " file media belum tersambung — impor ulang file dengan nama yang sama."
+      : "Proyek dibuka.", 4500);
+  } catch (e) {
+    toast("File proyek tidak bisa dibaca. Pastikan file .json hasil simpan dari editor ini.");
+  }
+}
+
+/* ---------- Wiring ---------- */
+function init() {
+  registerSceneMedia();
+  buildDemoProject();
+  resizeCanvas();
+  renderAll();
+  pushHist();
+  requestAnimationFrame(rafLoop);
+
+  const fileInput = $("#fileInput");
+  const openPicker = () => fileInput.click();
+  $("#btnImport").addEventListener("click", openPicker);
+  $("#dropZone").addEventListener("click", openPicker);
+  $("#dropZone").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") openPicker(); });
+  fileInput.addEventListener("change", () => { importFiles(fileInput.files); fileInput.value = ""; });
+
+  ["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => {
+    e.preventDefault();
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files"))
+      $("#dropZone").classList.add("drag");
+  }));
+  ["dragleave", "drop"].forEach(ev => document.addEventListener(ev, e => {
+    e.preventDefault();
+    $("#dropZone").classList.remove("drag");
+  }));
+  document.addEventListener("drop", e => {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length)
+      importFiles(e.dataTransfer.files);
+  });
+
+  $("#btnTitle").addEventListener("click", addTitleClip);
+  $("#btnAddTitle2").addEventListener("click", addTitleClip);
+  $("#btnAddColor").addEventListener("click", addColorClip);
+  $("#btnUndo").addEventListener("click", undo);
+  $("#btnRedo").addEventListener("click", redo);
+  $("#btnSplit").addEventListener("click", splitAtPlayhead);
+  $("#btnDelete").addEventListener("click", () => deleteSelected(false));
+  $("#btnDup").addEventListener("click", duplicateSelected);
+  $("#btnRipple").addEventListener("click", () => deleteSelected(true));
+  $("#btnMarker").addEventListener("click", addMarker);
+  $("#btnAddVTrack").addEventListener("click", () => addTrack("video"));
+  $("#btnAddATrack").addEventListener("click", () => addTrack("audio"));
+  $("#btnSnap").addEventListener("click", e => {
+    state.snap = !state.snap;
+    e.currentTarget.classList.toggle("on", state.snap);
+    toast(state.snap ? "Magnet aktif: klip menempel ke tepi klip lain & playhead." : "Magnet mati.");
+  });
+  $("#projName").addEventListener("change", e => {
+    state.name = e.target.value.trim() || "Proyek Tanpa Judul";
+    e.target.value = state.name;
+    pushHist();
+  });
+  $("#aspectSel").addEventListener("change", e => {
+    state.aspect = e.target.value;
+    pushHist(); resizeCanvas();
+    toast("Rasio aspek " + state.aspect + ".");
+  });
+  $("#resSel").addEventListener("change", e => {
+    state.res = Number(e.target.value);
+    resizeCanvas();
+    toast("Resolusi hasil render: " + state.res + "p. Preview mengikuti mode Performa.");
+  });
+  $("#fpsSel").addEventListener("change", e => {
+    state.fps = Number(e.target.value);
+    pushHist(); updateTransportUI();
+  });
+  const perfSel = $("#perfSel");
+  perfSel.value = state.perf;
+  document.body.classList.toggle("perf-lite", state.perf === "lite");
+  perfSel.addEventListener("change", e => {
+    state.perf = e.target.value;
+    document.body.classList.toggle("perf-lite", state.perf === "lite");
+    resizeCanvas(); renderTimeline(); drawFrame(true);
+    toast(state.perf === "lite"
+      ? "Mode Ringan: preview lebih kecil & hemat, hasil render tetap sesuai pilihan Render."
+      : state.perf === "balanced"
+        ? "Mode Seimbang: preview 75% dari resolusi render."
+        : "Mode Penuh: preview sebesar resolusi render (paling berat).");
+  });
+
+  // transport
+  $("#btnPlay").addEventListener("click", () => setPlaying(!state.playing));
+  $("#btnStart").addEventListener("click", () => seek(0));
+  $("#btnEnd").addEventListener("click", () => seek(projectDuration()));
+  $("#btnPrevFrame").addEventListener("click", () => seek(state.playhead - 1 / state.fps));
+  $("#btnNextFrame").addEventListener("click", () => seek(state.playhead + 1 / state.fps));
+  $("#btnLoop").addEventListener("click", e => {
+    state.loop = !state.loop;
+    e.currentTarget.classList.toggle("on", state.loop);
+  });
+  $("#btnSafe").addEventListener("click", e => {
+    const on = $("#safeOverlay").classList.toggle("show");
+    e.currentTarget.classList.toggle("on", on);
+  });
+  canvas.addEventListener("click", () => setPlaying(!state.playing));
+
+  // inspector tabs
+  $$(".itab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  $("#scopeClip").addEventListener("click", () => { state.gradeScope = "clip"; renderGradePanel(); });
+  $("#scopeMaster").addEventListener("click", () => { state.gradeScope = "master"; renderGradePanel(); });
+  $("#btnResetGrade").addEventListener("click", () => {
+    if (!activeGrade()) { toast("Pilih klip dulu, atau beralih ke Master."); return; }
+    if (state.gradeScope === "master") state.masterGrade = defaultGrade();
+    else selectedClip().grade = defaultGrade();
+    pushHist(); renderGradePanel(); drawFrame();
+    toast("Grade direset ke netral.");
+  });
+  $("#btnCopyGrade").addEventListener("click", () => {
+    const g = activeGrade();
+    if (!g) { toast("Pilih klip dulu, atau beralih ke Master."); return; }
+    gradeClipboard = deepClone(g);
+    toast("Grade disalin. Pilih klip lain lalu tekan Tempel.");
+  });
+  $("#btnPasteGrade").addEventListener("click", () => {
+    if (!gradeClipboard) { toast("Belum ada grade yang disalin."); return; }
+    if (!activeGrade()) { toast("Pilih klip dulu, atau beralih ke Master."); return; }
+    if (state.gradeScope === "master") state.masterGrade = deepClone(gradeClipboard);
+    else selectedClip().grade = deepClone(gradeClipboard);
+    pushHist(); renderGradePanel(); drawFrame();
+    toast("Grade ditempel.");
+  });
+
+  // timeline zoom + ruler scrub
+  $("#zoomRange").addEventListener("input", e => {
+    state.zoom = Number(e.target.value);
+    scheduleRenderTimeline();
+  });
+  $("#btnZoomFit").addEventListener("click", () => {
+    const avail = $("#tlScroll").clientWidth - $("#trackHeaders").offsetWidth - 30;
+    state.zoom = clamp(Math.floor(avail / Math.max(projectDuration() + 2, 10)), 4, 140);
+    $("#zoomRange").value = state.zoom;
+    $("#tlScroll").scrollLeft = 0;
+    renderTimeline();
+  });
+  const ruler = $("#ruler");
+  let scrubbing = false, wasPlaying = false, scrubTarget = null, lastScrubSeek = 0;
+  ruler.addEventListener("pointerdown", e => {
+    scrubbing = true;
+    wasPlaying = state.playing;
+    if (wasPlaying) setPlaying(false);
+    ruler.setPointerCapture(e.pointerId);
+    scrubTarget = xToTime(e);
+    lastScrubSeek = performance.now();
+    seek(scrubTarget);
+  });
+  ruler.addEventListener("pointermove", e => {
+    if (!scrubbing) return;
+    scrubTarget = xToTime(e);
+    // Seek video berkali-kali per detik bikin HP tersendat: batasi ~14x/detik,
+    // posisi akhir tetap tepat saat jari dilepas.
+    const nowMs = performance.now();
+    if (nowMs - lastScrubSeek > 70) { lastScrubSeek = nowMs; seek(scrubTarget); }
+    else { state.playhead = clamp(scrubTarget, 0, projectDuration()); positionPlayhead(); updateTransportUI(); }
+  });
+  ruler.addEventListener("pointerup", () => {
+    scrubbing = false;
+    if (scrubTarget != null) seek(scrubTarget);
+    scrubTarget = null;
+    if (wasPlaying) setPlaying(true);
+  });
+
+  // project save/open
+  $("#btnSaveProj").addEventListener("click", saveProject);
+  $("#btnOpenProj").addEventListener("click", () => $("#projInput").click());
+  $("#projInput").addEventListener("change", e => {
+    if (e.target.files[0]) openProject(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  // export
+  $("#btnExport").addEventListener("click", openExport);
+  $("#btnExportCancelSetup").addEventListener("click", () => $("#exportModal").classList.remove("show"));
+  $("#btnExportStart").addEventListener("click", startExport);
+  $("#btnExportAbort").addEventListener("click", abortExport);
+  $("#btnExportClose").addEventListener("click", () => $("#exportModal").classList.remove("show"));
+
+  // help
+  $("#btnHelp").addEventListener("click", () => $("#helpModal").classList.add("show"));
+  $("#btnHelpClose").addEventListener("click", () => $("#helpModal").classList.remove("show"));
+  $$(".modal-back").forEach(back => back.addEventListener("pointerdown", e => {
+    if (e.target === back && !exporting) back.classList.remove("show");
+  }));
+
+  // keyboard shortcuts
+  document.addEventListener("keydown", e => {
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+    if (exporting) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.code === "Space") { e.preventDefault(); setPlaying(!state.playing); }
+    else if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelected(e.shiftKey); }
+    else if (e.key.toLowerCase() === "s" && !mod) splitAtPlayhead();
+    else if (e.key.toLowerCase() === "m" && !mod) addMarker();
+    else if (e.key === "ArrowLeft") seek(state.playhead - (e.shiftKey ? 1 : 1 / state.fps));
+    else if (e.key === "ArrowRight") seek(state.playhead + (e.shiftKey ? 1 : 1 / state.fps));
+    else if (e.key === "Home") seek(0);
+    else if (e.key === "End") seek(projectDuration());
+    else if (e.key === "+" || e.key === "=") {
+      state.zoom = clamp(state.zoom + 8, 4, 140);
+      $("#zoomRange").value = state.zoom; scheduleRenderTimeline();
+    }
+    else if (e.key === "-" || e.key === "_") {
+      state.zoom = clamp(state.zoom - 8, 4, 140);
+      $("#zoomRange").value = state.zoom; scheduleRenderTimeline();
+    }
+  });
+
+  window.addEventListener("resize", () => { cachedHeaderW = $("#trackHeaders").offsetWidth || cachedHeaderW; positionPlayhead(); });
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
